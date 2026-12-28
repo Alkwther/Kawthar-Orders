@@ -6,7 +6,7 @@
 (function(){
 'use strict';
 if(window.__kwModon){window.__kwModon.show();return}
-var VER='1.1';
+var VER='1.2';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 var FB='https://www.gstatic.com/firebasejs/9.23.0/';
 var BASE=(function(){var i=document.querySelector('input[data-base-url]');var v=i&&i.value;if(v)return v.replace(/\/?$/,'/');return location.origin+'/MerchantPanel/'})();
@@ -86,7 +86,7 @@ var LBL={delivered:'✅ تم التسليم',returned:'↩️ راجع',postpone
 /* ── قراءة الطلبات من برنامج المكتبة ── */
 function loadOrders(days){var since=Date.now()-days*864e5,L=[];
   var a=db.collection('orders').where('status','in',['processing','delivering']).get().then(function(sn){sn.docs.forEach(function(d){var x=d.data();if(!/^\d{5}$/.test(x.pressCode||''))return;if(x.fulfillment==='teacher')return;
-    var t=+x.processingAt||+x.createdAt||0;if(t&&t<since&&!x.modonId)return;L.push({col:'orders',id:d.id,x:x,code:x.pressCode,phone:x.phone||x.studentPhone,alt:x.altPhone,name:x.studentName,t:t})})});
+    var t=+x.processingAt||+x.createdAt||0;if(t&&t<since&&!x.modonId)return;L.push({col:'orders',id:d.id,x:x,code:x.pressCode,phone:x.phone||x.studentPhone,alt:x.altPhone,alt2:x.studentPhone,name:x.studentName,t:t})})});
   var b=db.collection('pressOrders').where('processingAt','>',since).get().then(function(sn){sn.docs.forEach(function(d){var x=d.data();if(x.status==='cancelled'||x.returned)return;if(x.libStatus==='completed'||x.libStatus==='cancelled')return;
     if(!/^\d{5}$/.test(x.pressCode||''))return;L.push({col:'pressOrders',id:d.id,x:x,code:x.pressCode,phone:x.studentPhone,alt:x.altPhone,name:x.studentName,t:+x.processingAt||0})})});
   return Promise.all([a,b]).then(function(){return L})}
@@ -94,13 +94,13 @@ function loadOrders(days){var since=Date.now()-days*864e5,L=[];
 /* ── مطابقة طلب واحد ── */
 function resolve(o){
   if(o.x.modonId)return story(o.x.modonId).then(function(s){return s?{m:s,how:'id'}:{none:true}});
-  var phones=[toModonPhone(o.phone),toModonPhone(o.alt)].filter(function(v,i,a){return v&&a.indexOf(v)===i});
+  var phones=[toModonPhone(o.phone),toModonPhone(o.alt),toModonPhone(o.alt2)].filter(function(v,i,a){return v&&a.indexOf(v)===i});
   if(!phones.length)return Promise.resolve({none:true,why:'لا يوجد رقم هاتف'});
   var found=[];
   function tryP(i){if(i>=phones.length)return Promise.resolve();return searchPhone(phones[i],2).then(function(r){found=found.concat(r);return r.length?0:searchPhone(phones[i],3).then(function(r3){found=found.concat(r3)})}).then(function(){return found.length?0:tryP(i+1)})}
   return tryP(0).then(function(){
     var uniq={};found.forEach(function(r){uniq[r.qr_id]=r});var all=Object.keys(uniq).map(function(k){return uniq[k]});
-    if(!all.length)return {none:true};
+    if(!all.length)return {none:true,why:'بحثت بالأرقام: '+phones.map(function(p){return '0'+p.slice(4)}).join('، ')};
     var byCode=all.filter(function(r){return hasCode(r.client_name,o.code)||hasCode(r.merchant_notes,o.code)});
     var pick=null,how='';
     if(byCode.length===1){pick=byCode[0];how='code'}
@@ -136,7 +136,7 @@ function writeBack(o,m){var state=classify(m.status),x=o.x,now=Date.now();
 function run(days){running=true;stopReq=false;
   var R={total:0,done:0,changed:0,same:0,none:[],multi:[],err:[],by:{delivered:0,returned:0,postponed:0,problem:0,transit:0},list:[]};
   function paint(fin){var pc=R.total?Math.round(R.done/R.total*100):0;
-    view(head(fin?'🚚 انتهى التحديث':'🚚 جارٍ التحديث…')+
+    view(head((fin?'🚚 انتهى التحديث':'🚚 جارٍ التحديث…')+' <small style="font-size:11px;color:#8ea0c2">v'+VER+'</small>')+
       '<div class="mut">'+(fin?'تمت مراجعة ':'')+R.done+' / '+R.total+' طلب</div><div class="bar"><i style="width:'+pc+'%"></i></div>'+
       '<div class="grid"><div class="m"><b>'+R.changed+'</b><span>تحدّث الآن</span></div><div class="m"><b>'+R.same+'</b><span>بدون تغيير</span></div>'+
       '<div class="m"><b>'+R.by.delivered+'</b><span>✅ تم التسليم</span></div><div class="m"><b>'+R.by.returned+'</b><span>↩️ راجع</span></div>'+
