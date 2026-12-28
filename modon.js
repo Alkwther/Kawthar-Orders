@@ -6,7 +6,7 @@
 (function(){
 'use strict';
 if(window.__kwModon){window.__kwModon.show();return}
-var VER='1.0';
+var VER='1.1';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 var FB='https://www.gstatic.com/firebasejs/9.23.0/';
 var BASE=(function(){var i=document.querySelector('input[data-base-url]');var v=i&&i.value;if(v)return v.replace(/\/?$/,'/');return location.origin+'/MerchantPanel/'})();
@@ -72,6 +72,8 @@ function story(qr){return mget(BASE+'get-order-story?order-qr-id='+encodeURIComp
 function mdate(s){var m=/(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)(?::(\d\d))?/.exec(String(s||''));return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)).getTime():0}
 function hasCode(txt,code){var n=parseInt(code,10);if(!n)return false;var g=String(txt||'').replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c)}).match(/(^|\D)(\d{3,7})(?=\D|$)/g)||[];
   return g.some(function(x){return parseInt(x.replace(/\D/g,''),10)===n})}
+/* طلب مدن يحمل رقم طلب آخر من أرقامنا (مثل 00009) → لا يُطابق بالهاتف مع طلب رقمه مختلف */
+function otherCode(txt,code){var g=String(txt||'').match(/(^|\D)0\d{4}(?=\D|$)/g)||[];return g.some(function(x){return parseInt(x.replace(/\D/g,''),10)!==parseInt(code,10)})}
 /* تصنيف نص حالة مدن */
 function classify(t){t=String(t||'');
   if(/تسليم|سُلّم|سلم الطلب|واصل/.test(t))return 'delivered';
@@ -103,8 +105,11 @@ function resolve(o){
     var pick=null,how='';
     if(byCode.length===1){pick=byCode[0];how='code'}
     else if(byCode.length>1){byCode.sort(function(a,b){return mdate(b.created_at)-mdate(a.created_at)});pick=byCode[0];how='code'}
-    else{var recent=all.filter(function(r){var c=mdate(r.created_at);return !o.t||!c||c>=o.t-2*864e5});
-      if(recent.length===1){pick=recent[0];how='phone'}else return {multi:all.length}}
+    else{var recent=all.filter(function(r){var c=mdate(r.created_at);return (!o.t||!c||c>=o.t-2*864e5)&&!otherCode(r.client_name+' '+r.merchant_notes,o.code)});
+      if(recent.length===1){pick=recent[0];how='phone'}
+      else if(!recent.length){var oc=[];all.forEach(function(r){(String(r.client_name+' '+r.merchant_notes).match(/(^|\D)0\d{4}(?=\D|$)/g)||[]).forEach(function(x){oc.push(x.replace(/\D/g,''))})});
+        return {none:true,why:oc.length?'الهاتف موجود في مدن لكن على طلب رقمه '+oc.join('، '):'الهاتف موجود في مدن على طلب قديم فقط'}}
+      else return {multi:all.length}}
     return {m:{qr:String(pick.qr_id),status:pick.statusName||'',statusId:'',at:mdate(pick.updated_at)||mdate(pick.created_at),name:pick.client_name||'',notes:pick.merchant_notes||''},how:how}})}
 
 /* ── الكتابة في برنامج المكتبة ── */
