@@ -121,6 +121,7 @@ main{padding:16px 14px calc(150px + env(safe-area-inset-bottom));max-width:640px
 .it{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid #f1f2f5}
 .grp-h+.it,.list>.it:first-child{border-top:0}
 .it .av{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;flex:none;background:#f4f1e8;color:#a37b2c}
+.it .av.img{padding:0;overflow:hidden;background:#f3f4f7;border:1px solid #eceef3}.it .av.img img{width:100%;height:100%;object-fit:cover;display:block}
 .it .av.b{background:#eaf1fe;color:#2557c7}.it .av.g{background:#e8f7f1;color:#0f8a61}.it .av.p{background:#f3edfd;color:#6d3fd1}
 .it .tx{flex:1;min-width:0}
 .it .tx b{display:block;font-size:14.5px;font-weight:600;line-height:1.35}
@@ -359,8 +360,19 @@ function libDefault(k,id){const c=S.cat,pr=c.pricing||{};
   if(k==='subj'){const s=c.subjects[id];if(!s)return 0;return +s.price>0?+s.price:(+pr.tier1Price||4000)}
   if(k==='nb'){const n=c.nb[id];return n?+n.price||0:0}
   if(k==='wb'){const w=c.wb[id];return w?+w.price||0:0}return 0}
-function priceOf(k,id){const p=S.prom&&S.prom.prices&&S.prom.prices[k],v=p?p[id]:null;return v!=null&&+v>0?+v:libDefault(k,id)}
-function hiddenItem(k,id){const h=S.prom&&S.prom.hidden&&S.prom.hidden[k];return !!(h&&h[id])}
+/* مجموعة السعر العام لكل مادة: مرحلة البكج/المفرد، نوع الدفتر (150/200 صفحة)، مرحلة الكراسة (تمهيدي/KG1/KG2) */
+function wbGroup(w){const t=String((w&&w.folderName)||'')+' '+String((w&&w.title)||'');if(/تمهيد/.test(t))return 'تمهيدي';if(/kg\s*-?\s*1|كي\s*جي\s*1|روضة\s*1/i.test(t))return 'KG1';if(/kg\s*-?\s*2|كي\s*جي\s*2|روضة\s*2/i.test(t))return 'KG2';return null}
+function stageOf(k,id){const c=S.cat;if(k==='pkg'){const g=c.grades[id];return g&&g.stage}if(k==='subj'){const x=c.subjects[id],g=x&&c.grades[x.gradeId];return g&&g.stage}
+  if(k==='nb'){const n=c.nb[id],pg=n&&String(n.pages||'');return /200/.test(pg)?'200':/150/.test(pg)?'150':null}if(k==='wb')return wbGroup(c.wb[id]);return null}
+/* المروّج يرى فقط الأسعار التي حددها له المدير: السعر الخاص للمادة ← السعر العام لمجموعتها. بدون سعر = لا تظهر له */
+function priceOf(k,id){const p=S.prom&&S.prom.prices&&S.prom.prices[k],v=p?p[id]:null;if(v!=null&&+v>0)return +v;
+  const st=stageOf(k,id),sp=S.prom&&S.prom.stagePrices&&S.prom.stagePrices[k],sv=st&&sp?sp[st]:null;return sv!=null&&+sv>0?+sv:0}
+function hiddenItem(k,id){return !(priceOf(k,id)>0)}
+function imgOf(k,id){const c=S.cat;if(k==='subj'){const x=c.subjects[id];return x&&x.image||''}if(k==='nb'){const x=c.nb[id];return x&&(x.image||(x.images||[])[0])||''}if(k==='wb'){const x=c.wb[id];return x&&(x.image||(x.images||[])[0])||''}return ''}
+function avHtml(k,id){const im=imgOf(k,id);if(im)return `<button class="av img" onclick="zoomImg('${k}','${id}')" aria-label="تكبير الصورة"><img src="${esc(im)}" alt="" loading="lazy"></button>`;return `<div class="av ${KIND_AV[k]}">${ic(KINDS.find(x=>x[0]===k)[2])}</div>`}
+function zoomImg(k,id){const c=S.cat,x=k==='subj'?c.subjects[id]:k==='nb'?c.nb[id]:c.wb[id];if(!x)return;const L=[...new Set([x.image,...(x.images||[])].filter(Boolean))];
+  sheet(`${sheetHead(esc(itemName(k,id)))}${L.map(u=>`<img src="${esc(u)}" alt="" style="width:100%;border-radius:16px;margin-bottom:10px;background:#f3f4f7">`).join('')}<div class="kv"><span>سعرك</span><b>${money(priceOf(k,id))}</b></div>`)}
+const kindHas=k=>({pkg:Object.keys(S.cat.grades),subj:Object.keys(S.cat.subjects),nb:Object.keys(S.cat.nb),wb:Object.keys(S.cat.wb)}[k]||[]).some(id=>priceOf(k,id)>0);
 const delivFee=()=>+((S.prom||{}).deliveryFee)||0;
 function itemName(k,id){const c=S.cat;if(k==='pkg'){const g=c.grades[id];return g?'بكج '+g.name:''}if(k==='subj'){const s=c.subjects[id],g=s&&c.grades[s.gradeId];return s?s.name+(g?' — '+g.name:''):''}
   if(k==='nb'){const n=c.nb[id];return n?n.title:''}if(k==='wb'){const w=c.wb[id];return w?w.title:''}return ''}
@@ -457,19 +469,21 @@ function go(t){S.tab=t;closeSheet();render();window.scrollTo(0,0)}
 function view(){if(S.tab==='orders')return vOrders();if(S.tab==='account')return vAccount();if(S.tab==='prices')return vPrices();return S.step===2?vCheckout():vPick()}
 
 /* ═════════ طلب جديد — اختيار المواد ═════════ */
-const cartKeys=()=>Object.keys(S.cart).filter(k=>S.cart[k]>0&&itemExists(...k.split(':')));
+const cartKeys=()=>Object.keys(S.cart).filter(k=>S.cart[k]>0&&itemExists(...k.split(':'))&&priceOf(...k.split(':'))>0);
 function cartSum(){let s=0,n=0;cartKeys().forEach(k=>{const [kk,id]=k.split(':');s+=priceOf(kk,id)*S.cart[k];n+=S.cart[k]});return {s,n}}
 function stepsHtml(){return `<div class="steps"><div class="s ${S.step===1?'on':'done'}"><i>${S.step===1?'1':ic('check','sm')}</i>المواد</div><div class="ln"></div><div class="s ${S.step===2?'on':''}"><i>2</i>الزبون والسعر</div></div>`}
 function stepper(k,id){const key=k+':'+id,q=S.cart[key]||0;
   if(!q)return `<button class="add" onclick="setQ('${key}',1)" aria-label="إضافة">${ic('plus')}</button>`;
   return `<div class="step has"><button onclick="setQ('${key}',1)" aria-label="زيادة">${ic('plus','sm')}</button><b class="num">${q}</b><button onclick="setQ('${key}',-1)" aria-label="إنقاص">${ic(q===1?'trash':'minus','sm')}</button></div>`}
 function setQ(key,d){const q=Math.max(0,(S.cart[key]||0)+d);if(q)S.cart[key]=q;else delete S.cart[key];S._keepScroll=true;render()}
-function row(k,id,name,sub){return `<div class="it"><div class="av ${KIND_AV[k]}">${ic(KINDS.find(x=>x[0]===k)[2])}</div><div class="tx"><b>${esc(name)}</b><span>${esc(sub)}</span></div><span class="price${fl(k+':'+id)}">${money(priceOf(k,id))}</span>${stepper(k,id)}</div>`}
+function row(k,id,name,sub){return `<div class="it">${avHtml(k,id)}<div class="tx"><b>${esc(name)}</b><span>${esc(sub)}</span></div><span class="price${fl(k+':'+id)}">${money(priceOf(k,id))}</span>${stepper(k,id)}</div>`}
 function catReady(){return S.loaded.grades&&S.loaded.subjects&&S.loaded.nb&&S.loaded.wb}
 function loadingList(){return `<div class="list"><div class="empty"><span class="spin" style="display:inline-block;color:var(--gold)"></span><b style="margin-top:8px">جارٍ تحميل المواد…</b></div></div>`}
 function vPick(){const t=totals();
   let body='';
+  const avail=catReady()?KINDS.filter(x=>kindHas(x[0])):KINDS;if(avail.length&&!avail.some(x=>x[0]===S.kind))S.kind=avail[0][0];
   if(!catReady())body=loadingList();
+  else if(!avail.length)body=noPrices();
   else if(S.kind==='pkg'){const gs=gradesSorted().filter(g=>!hiddenItem('pkg',g.id));
     body=gs.length?`<div class="list">${['primary','middle','secondary'].map(st=>{const L=gs.filter(g=>g.stage===st);return L.length?`<div class="grp-h">${STAGES[st]}</div>${L.map(g=>row('pkg',g.id,'بكج '+g.name,'كل كتب الصف · بكج كامل')).join('')}`:''}).join('')}</div>`:empty('layers','لا توجد بكجات','لم تُضف صفوف بعد')}
   else if(S.kind==='subj'){const gs=gradesSorted().filter(g=>subjOf(g.id).some(s=>!hiddenItem('subj',s.id)));if(!S.grade||!gs.some(g=>g.id===S.grade))S.grade=gs[0]&&gs[0].id;
@@ -483,11 +497,12 @@ function vPick(){const t=totals();
     <div class="hero" style="margin-bottom:16px"><div class="lbl">${ic('coins','sm')} أرباحك المستحقة</div><div class="big num">${fmt(t.owed)}<small>د.ع</small></div>
       <div class="row"><div class="mini"><span>أرباح في الطريق</span><b class="num">${fmt(t.pipe)}</b></div><div class="mini"><span>طلباتك</span><b class="num">${fmt(t.cnt)}</b></div></div></div>
     ${stepsHtml()}
-    <div class="seg">${KINDS.map(([k,l,i])=>`<button class="${S.kind===k?'on':''}" onclick="S.kind='${k}';render()">${ic(i)}${l}</button>`).join('')}</div>
+    ${avail.length?`<div class="seg">${avail.map(([k,l,i])=>`<button class="${S.kind===k?'on':''}" onclick="S.kind='${k}';render()">${ic(i)}${l}</button>`).join('')}</div>`:''}
     <div style="height:12px"></div>${body}</div>`}
+const noPrices=()=>`<div class="list"><div class="empty">${ic('tag')}<b>لم تُحدَّد أسعارك بعد</b><span>تواصل مع إدارة مكتبة الكوثر لتحديد أسعارك</span></div></div>`;
 const empty=(i,t,s)=>`<div class="list"><div class="empty">${ic(i)}<b>${t}</b>${s?`<span>${s}</span>`:''}</div></div>`;
 function cartBar(){if(S.tab!=='new'||S.step!==1)return '';const c=cartSum();if(!c.n)return '';
-  return `<div class="cartbar"><button class="cnt" onclick="cartSheet()" aria-label="السلة">${ic('cart')}<i class="num">${c.n}</i></button><button class="tx" onclick="cartSheet()"><span>${cartKeys().length} مادة · سعر المكتبة</span><b>${money(c.s)}</b></button><button class="btn gold" onclick="toCheckout()">متابعة ${ic('chev','sm')}</button></div>`}
+  return `<div class="cartbar"><button class="cnt" onclick="cartSheet()" aria-label="السلة">${ic('cart')}<i class="num">${c.n}</i></button><button class="tx" onclick="cartSheet()"><span>${cartKeys().length} مادة · بسعرك</span><b>${money(c.s)}</b></button><button class="btn gold" onclick="toCheckout()">متابعة ${ic('chev','sm')}</button></div>`}
 function cartSheet(){const ks=cartKeys();sheet(`${sheetHead('المواد المختارة')}<div class="list" style="box-shadow:none;border:1px solid var(--line)">${ks.map(k=>{const [kk,id]=k.split(':');return `<div class="it"><div class="av ${KIND_AV[kk]}">${ic(KINDS.find(x=>x[0]===kk)[2])}</div><div class="tx"><b>${esc(itemName(kk,id))}</b><span class="num">${fmt(priceOf(kk,id))} × ${S.cart[k]}</span></div><span class="price">${money(priceOf(kk,id)*S.cart[k])}</span><button class="xbtn" onclick="setQ('${k}',-${S.cart[k]});${ks.length>1?'cartSheet()':'closeSheet()'}" aria-label="حذف">${ic('trash','sm')}</button></div>`}).join('')}</div>
   <div class="acts"><button class="btn line" onclick="S.cart={};closeSheet();render()">${ic('trash','sm')} تفريغ</button><button class="btn pri" onclick="closeSheet();toCheckout()">متابعة ${ic('chev','sm')}</button></div>`)}
 function toCheckout(){if(!cartSum().n)return toast('اختر مادة واحدة على الأقل',true);S.step=2;render();window.scrollTo(0,0)}
@@ -525,7 +540,7 @@ async function sendOrder(){if(S.sending)return;const f=S.form,e=$('#ferr');e.tex
   const miss=[];if(!name)miss.push('اسم الزبون');if(!okPhone(phone))miss.push('رقم هاتف صحيح (07xxxxxxxxx)');if(alt&&!okPhone(alt))miss.push('الرقم الآخر غير صحيح');if(!prov)miss.push('المحافظة');if(!dist)miss.push('القضاء/الناحية');
   if(!c.n)miss.push('المواد');if(!cp)miss.push('السعر على الزبون');
   if(miss.length)return e.textContent='أكمل: '+miss.join('، ');
-  if(cp<mn)return e.textContent=`السعر على الزبون لا يقل عن ${fmt(mn)} د.ع (سعر المكتبة + التوصيل)`;
+  if(cp<mn)return e.textContent=`السعر على الزبون لا يقل عن ${fmt(mn)} د.ع (سعرك + التوصيل)`;
   if(S.prom.active===false)return e.textContent='الحساب موقوف';
   const items=cartKeys().map(k=>{const [kk,id]=k.split(':'),q=S.cart[k],pr=priceOf(kk,id),C=S.cat;
     if(kk==='pkg'){const g=C.grades[id];return {bookId:'pkg_'+id,title:`📦 بكج كامل — ${g.name}`,price:pr,qty:q,stage:g.stage||null,grade:g.name}}
@@ -622,7 +637,7 @@ async function changePw(){const a=$('#pw0').value,b=$('#pw1').value,e=$('#pwe'),
   catch(er){bt.disabled=false;e.textContent=/wrong-password|invalid-credential|invalid-login/.test(er.code||'')?'كلمة المرور الحالية غير صحيحة':'تعذر التغيير: '+(er.message||'')}}
 
 /* ═════════ أسعاري ═════════ */
-function vPrices(){const q=arN(S.pq),k=S.pkind;let rows=[];
+function vPrices(){const avail=catReady()?KINDS.filter(x=>kindHas(x[0])):KINDS;if(avail.length&&!avail.some(x=>x[0]===S.pkind))S.pkind=avail[0][0];const q=arN(S.pq),k=S.pkind;let rows=[];
   if(catReady()){if(k==='pkg')rows=gradesSorted().filter(g=>!hiddenItem('pkg',g.id)).map(g=>[g.id,'بكج '+g.name,STAGES[g.stage]||'']);
     else if(k==='subj')gradesSorted().forEach(g=>subjOf(g.id).filter(s=>!hiddenItem('subj',s.id)).forEach(s=>rows.push([s.id,s.name,g.name])));
     else if(k==='nb')rows=Object.entries(S.cat.nb).filter(([id])=>!hiddenItem('nb',id)).map(([id,n])=>[id,n.title,n.pages?n.pages+' صفحة':'']).sort((a,b)=>a[1].localeCompare(b[1],'ar'));
@@ -630,10 +645,10 @@ function vPrices(){const q=arN(S.pq),k=S.pkind;let rows=[];
     if(q)rows=rows.filter(r=>arN(r[1]+' '+r[2]).includes(q))}
   return `<div class="fade">
     <div class="card" style="display:flex;align-items:center;gap:12px"><div style="width:44px;height:44px;border-radius:14px;background:var(--goldbg);color:#9a7425;display:flex;align-items:center;justify-content:center">${ic('truck')}</div><div style="flex:1"><span class="muted">أجور التوصيل الخاصة بك</span><div class="price${fl('deliv')}" style="font-size:19px;padding:0">${money(delivFee())}</div></div><span class="live" style="color:#047857;background:var(--okbg);border-color:#a7e3cd"><i></i>تتحدث لحظياً</span></div>
-    <div class="note" style="margin:12px 0">${ic('tag')}<span>هذه أسعار المكتبة الخاصة بك. اكتب للزبون أي سعر لا يقل عن (السعر + التوصيل)، والفرق ربحك.</span></div>
-    <div class="seg">${KINDS.map(([kk,l,i])=>`<button class="${k===kk?'on':''}" onclick="S.pkind='${kk}';render()">${ic(i)}${l}</button>`).join('')}</div>
+    <div class="note" style="margin:12px 0">${ic('tag')}<span>هذه أسعارك الخاصة من مكتبة الكوثر. اكتب للزبون أي سعر لا يقل عن (سعرك + التوصيل)، والفرق ربحك.</span></div>
+    ${avail.length?`<div class="seg">${avail.map(([kk,l,i])=>`<button class="${k===kk?'on':''}" onclick="S.pkind='${kk}';render()">${ic(i)}${l}</button>`).join('')}</div>`:''}
     <div class="srch" style="margin-top:12px"><div class="inp">${ic('search')}<input id="pq" type="search" placeholder="ابحث عن مادة" value="${esc(S.pq)}" oninput="S.pq=this.value;softRender()"></div></div>
-    ${!catReady()?loadingList():rows.length?`<div class="list">${rows.map(([id,n,s])=>`<div class="it"><div class="av ${KIND_AV[k]}">${ic(KINDS.find(x=>x[0]===k)[2])}</div><div class="tx"><b>${esc(n)}</b><span>${esc(s)}</span></div><span class="price${fl(k+':'+id)}">${money(priceOf(k,id))}</span></div>`).join('')}</div>`:empty('search','لا توجد مواد','')}</div>`}
+    ${!catReady()?loadingList():!avail.length?noPrices():rows.length?`<div class="list">${rows.map(([id,n,s])=>`<div class="it">${avHtml(k,id)}<div class="tx"><b>${esc(n)}</b><span>${esc(s)}</span></div><span class="price${fl(k+':'+id)}">${money(priceOf(k,id))}</span></div>`).join('')}</div>`:empty('search','لا توجد مواد','')}</div>`}
 
 /* ═════════ التثبيت كبرنامج ═════════ */
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
