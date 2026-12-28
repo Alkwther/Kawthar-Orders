@@ -308,6 +308,7 @@ const LOGO='data:image/webp;base64,UklGRtCCAABXRUJQVlA4WAoAAAAQAAAAPwEAPwEAQUxQS
 const logoImg=c=>`<img class="brand ${c||''}" src="${LOGO}" alt="طلبات الكوثر">`;
 const CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 const DOMAIN='kawthar-promoters.app';
+const APP_VER='1.5';
 const PROVINCES=['بغداد','البصرة','نينوى','أربيل','النجف','كربلاء','بابل','الأنبار','ذي قار','ديالى','كركوك','واسط','ميسان','المثنى','القادسية','صلاح الدين','دهوك','السليمانية'];
 const STAGES={primary:'الابتدائية',middle:'المتوسطة',secondary:'الإعدادية'};
 const STAGE_PKG_DEF={primary:20000,middle:24000,secondary:28000};
@@ -438,7 +439,7 @@ function vLogin(){return `<div class="login fade">
     <p class="err" id="lerr" aria-live="polite"></p>
     <button class="btn gold block" id="lbtn" onclick="doLogin()" style="margin-top:6px">دخول ${ic('chev')}</button>
   </div>
-  <div class="lg-foot">${installBtnHtml(true)}<div style="margin-top:6px">© مكتبة الكوثر — البصرة</div></div></div>`}
+  <div class="lg-foot">${installBtnHtml(true)}<div style="margin-top:6px">© مكتبة الكوثر — البصرة · الإصدار ${APP_VER}</div></div></div>`}
 function togglePw(id,b){const i=document.getElementById(id);i.type=i.type==='password'?'text':'password';b.innerHTML=ic(i.type==='password'?'eye':'eyeoff')}
 async function doLogin(){const u=$('#lu').value.trim().toLowerCase().replace(/\s+/g,''),p=$('#lp').value,e=$('#lerr'),b=$('#lbtn');e.textContent='';
   if(!u)return e.textContent='اكتب اسم المستخدم';if(!p)return e.textContent='اكتب كلمة المرور';
@@ -582,6 +583,7 @@ function oCard(o){const s=effSt(o),its=(o.items||[]).map(it=>`${String(it.title|
   return `<button class="oc" onclick="orderSheet('${o.id}')"><div class="h"><div class="tx"><b>${esc(o.studentName||'—')}</b><span>${whenTxt(o.createdAt)}${o.pressCode?` · <span class="code num">${esc(o.pressCode)}</span>`:''}</span></div>${stPill(s)}</div>
     <div class="its">${esc(its.slice(0,3).join('، '))}${its.length>3?` و${its.length-3} أخرى`:''}</div>
     ${o.hasProblem&&s!=='cancelled'?`<div class="prob">${ic('alert','sm')}<span>مشكلة: ${esc(o.problemText||'تواصل مع المكتبة')}</span></div>`:''}
+    ${o.modonStatus&&!o.hasProblem?`<div class="its" style="color:#1d4ed8;margin-top:6px;display:flex;gap:6px;align-items:center">${ic('truck','sm')}<span>${esc(o.modonStatus)}</span></div>`:''}
     <div class="ft"><span>الزبون يدفع <b>${money(o.customerPrice||o.totalPrice)}</b></span><span class="pf ${s==='cancelled'?'x':''}">${ic('trend','sm')} <span class="num">${fmt(o.promoterShareAmount)}</span>${s==='completed'&&o.promoterShareSettled?' · مستلم':''}</span></div></button>`}
 function tlHtml(s){const P=[['pending','الإدخال','hourglass'],['processing','التجهيز','box'],['delivering','التوصيل','truck'],['completed','التسليم','ok']];
   if(s==='cancelled')return `<div class="note" style="background:var(--badbg);color:#912018">${ic('bad')}<span>هذا الطلب ملغى — لا يُحتسب له ربح</span></div>`;
@@ -593,6 +595,7 @@ function orderSheet(id){const o=S.orders[id];if(!o)return;const s=effSt(o),th=o.
     <div class="card" style="box-shadow:none;border:1px solid var(--line);margin-top:10px">
       ${o.pressCode?`<div class="kv"><span>رقم الطلب</span><b class="code num">${esc(o.pressCode)}</b></div>`:''}
       <div class="kv"><span>تاريخ الطلب</span><b>${whenTxt(o.createdAt)}</b></div>
+      ${o.modonStatus?`<div class="kv"><span>شركة التوصيل</span><b style="color:#1d4ed8">${esc(o.modonStatus)}${o.modonAt?' · '+whenTxt(o.modonAt):''}</b></div>`:''}
       ${s!=='cancelled'&&s!=='completed'?`<div class="kv"><span>التوصيل المتوقع</span><b>${delivLbl(th)}</b></div>`:''}
       <div class="kv"><span>الهاتف</span><b class="num">${esc(o.phone)}${o.altPhone?' · '+esc(o.altPhone):''}</b></div>
       <div class="kv"><span>العنوان</span><b>${esc([o.province,o.district].filter(Boolean).join(' - '))}${o.landmark?' — '+esc(o.landmark):''}</b></div>
@@ -627,7 +630,7 @@ function vAccount(){const p=S.prom||{},t=totals(),ini=String(p.name||'م').trim(
     ${installBtnHtml()}
     <button class="mrow" onclick="pwSheet()"><span class="mi">${ic('key')}</span><span>تغيير كلمة المرور</span>${ic('chev','sm')}</button>
     <button class="mrow red" onclick="logout()"><span class="mi">${ic('logout')}</span><span>تسجيل الخروج</span></button>
-  </div></div>`}
+  </div><p class="muted" style="text-align:center;margin:14px 0 0;font-size:12px">طلبات الكوثر · الإصدار ${APP_VER}</p></div>`}
 function pwSheet(){sheet(`${sheetHead('تغيير كلمة المرور')}
   <div class="fld"><label for="pw0">كلمة المرور الحالية</label><div class="inp">${ic('lock')}<input id="pw0" type="password" dir="ltr"></div></div>
   <div class="fld"><label for="pw1">كلمة المرور الجديدة (6 أحرف على الأقل)</label><div class="inp">${ic('key')}<input id="pw1" type="password" dir="ltr"></div></div>
@@ -661,7 +664,9 @@ function installBtnHtml(login){if(isStandalone())return '';
 async function installApp(){if(S.installEvt){S.installEvt.prompt();try{await S.installEvt.userChoice}catch(e){}S.installEvt=null;return}
   if(isIOS())return sheet(`${sheetHead('تثبيت على الآيفون')}<ol class="ios-steps"><li><span>افتح الرابط في متصفح <b>Safari</b></span></li><li><span>اضغط زر المشاركة ${ic('share-ios','sm')} في الأسفل</span></li><li><span>اختر <b>إضافة إلى الشاشة الرئيسية</b> ${ic('plussq','sm')}</span></li><li><span>اضغط <b>إضافة</b> — يظهر البرنامج بأيقونته</span></li></ol>`);
   sheet(`${sheetHead('تثبيت على الأندرويد')}<ol class="ios-steps"><li><span>افتح الرابط في <b>Chrome</b></span></li><li><span>اضغط النقاط الثلاث ⋮ في الأعلى</span></li><li><span>اختر <b>تثبيت التطبيق</b> أو <b>إضافة إلى الشاشة الرئيسية</b></span></li></ol>`)}
-if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator&&location.protocol==='https:'){const had=!!navigator.serviceWorker.controller;let rl=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{try{r.update()}catch(e){}}).catch(()=>{}))}
 setInterval(()=>{if(S.status==='ready'&&(S.tab==='orders'||S.tab==='account')&&!document.activeElement.matches('input'))softRender()},60000);
 boot();
 </script>
