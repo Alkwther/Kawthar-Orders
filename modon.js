@@ -65,7 +65,7 @@ upd();
 var SENDMODE=/\/merchant\/create/i.test(location.pathname);
 if(!SENDMODE&&(!/\/MerchantPanel/i.test(location.pathname)||/add|create|new|store/i.test(location.pathname))){kwProbe6();return}
 if(window.__kwModon){window.__kwModon.show();return}
-var VER='2.3';
+var VER='2.4';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 var FB='https://www.gstatic.com/firebasejs/9.23.0/';
 var BASE=(function(){var i=document.querySelector('input[data-base-url]');var v=i&&i.value;if(v)return v.replace(/\/?$/,'/');return location.origin+'/MerchantPanel/'})();
@@ -368,6 +368,9 @@ function postViaFrame(o){var url=location.origin+'/merchant/create',addr=[o.dist
       var invalid=[].filter.call(f.querySelectorAll('input,select,textarea'),function(el){return el.willValidate&&!el.checkValidity()}).map(function(el){return el.name||el.id});
       if(invalid.length)throw new Error('خانات غير مقبولة في مدن: '+invalid.join('، '));
       if(btn)btn.click();else if(f.requestSubmit)f.requestSubmit();else f.submit();
+      /* مدن يسأل «هل انت متأكد؟ السعر الكلي مع التوصيل هو …» ← نضغط تأكيد (حتى 3 نوافذ) */
+      var conf=0;(function cf(){if(conf>=3)return;var b=d.querySelector('.swal2-confirm,.swal-button--confirm,.sweet-alert button.confirm,.modal.show .btn-primary,.modal.show .btn-success,.jconfirm .btn-blue,.jconfirm button');if(!b||b.offsetParent===null){b=[].filter.call(d.querySelectorAll('button,a.btn,input[type=button]'),function(x){return x.offsetParent!==null&&/^(نعم|تأكيد|تاكيد|موافق|اضافة|إضافة|ok|yes|confirm)/i.test((x.textContent||x.value||'').trim())&&!x.closest('form#add_orders')})[0]}
+        if(b&&b.offsetParent!==null){conf++;b.click();setTimeout(cf,700)}else if(conf<3&&!cf.t)setTimeout(function(){cf.n=(cf.n||0)+1;if(cf.n<12)cf()},350)})();
       return nav.then(function(how){var msg='';try{var dd=fr.contentWindow.document;msg=debugOf(dd.documentElement.outerHTML);var ers=[].map.call(dd.querySelectorAll('.invalid-feedback,.alert-danger,.text-danger,.swal2-html-container,.swal2-title,.toast-message'),function(x){return x.textContent.trim()}).filter(Boolean);if(ers.length)msg='ON PAGE: '+ers.slice(0,4).join(' | ')+' :: '+msg}catch(e){}
         return new Promise(function(z){setTimeout(z,1800)}).then(function(){return findInModon(o)}).then(function(rows){
           if(rows&&rows.length)return {ok:true,qr:String(rows[0].qr_id||''),verified:true};
