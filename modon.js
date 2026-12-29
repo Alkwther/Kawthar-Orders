@@ -336,18 +336,24 @@ function postOne(o){return fetch(location.origin+'/merchant/create',{method:'POS
   var url=r.url||'',t=txtOf(h);
   if(/\/login/i.test(url))return {ok:false,login:true,why:'انتهى تسجيل الدخول في مدن'};
   var errs=(h.match(/class="[^"]*(invalid-feedback|alert-danger|text-danger)[^"]*"[^>]*>([^<]{2,120})/gi)||[]).map(function(x){return x.replace(/<[^>]*>|class="[^"]*"/g,'').trim()}).filter(Boolean);
-  var okW=/بنجاح|تمت? (اضافة|إضافة)|تم الحفظ|success/i.test(t);
+  var raw=String(h||''),msgs=[];(raw.match(/(toastr|swal|Swal|notify|alert|session|message|msg)[^<\n]{0,220}/g)||[]).forEach(function(x){if(/بنجاح|نجاح|تم |success|error|خطأ|فشل|مطلوب|required|invalid/i.test(x))msgs.push(x.replace(/\s+/g,' ').slice(0,180))});
+  var okW=/بنجاح|تمت? (اضافة|إضافة)|تم الحفظ/i.test(t)||msgs.some(function(x){return /success|بنجاح|نجاح|تم (اضافة|إضافة|الحفظ)/i.test(x)&&!/error|خطأ|فشل/i.test(x)});
+  var errM=msgs.filter(function(x){return /error|خطأ|فشل|مطلوب|required|invalid/i.test(x)});if(errM.length&&!okW)errs=errs.concat(errM);
   if(errs.length&&!okW)return {ok:false,why:errs.slice(0,3).join(' | '),snip:t.slice(0,300)};
   if(okW||(r.redirected&&!/\/merchant\/create/i.test(url)))return {ok:true,url:url};
-  return {ok:null,why:'رد غير معروف من مدن',snip:(url+' :: '+t.slice(0,300))}})})}
+  return {ok:null,why:'رد غير معروف من مدن — تأكد في قائمة مدن',snip:(msgs.length?'MSG: '+msgs.slice(0,3).join(' || ')+' :: ':'NOMSG :: ')+url+' :: len='+raw.length}})})}
 function expand(L){var out=[];L.forEach(function(o){if(o.rcp&&o.rcp.length>1){var n=o.rcp.length;o.rcp.forEach(function(a,k){if(o.parts&&o.parts[k+1])return;out.push(Object.assign({},o,{amt:+a,qty:1,pk:k+1,pn:n,base:o}))})}else out.push(o)});return out}
 function sendList(L0,test){running=true;var res=[],i=0;var L=expand(L0);if(test)L=L.slice(0,1);
   function paint(fin){var okN=res.filter(function(r){return r.r.ok}).length,fN=res.length-okN;
     view(head('📤 إرسال الطلبات إلى مدن')+'<div class="mut">'+(fin?'انتهى':'جارٍ الإرسال…')+' '+res.length+' / '+L.length+'</div><div class="bar"><i style="width:'+Math.round(res.length/L.length*100)+'%"></i></div>'+
       '<div class="grid"><div class="m"><b>'+okN+'</b><span>✅ أُرسل</span></div><div class="m"><b>'+fN+'</b><span>⚠️ لم يُرسل</span></div></div>'+
-      '<div class="lst">'+res.map(function(x){return '<div><b>'+esc(x.o.code)+(x.o.pn?' ('+x.o.pk+'/'+x.o.pn+')':'')+'</b> '+esc(x.o.name)+' — '+(x.r.ok?'✅ أُرسل':(x.r.ok===null?'❓ ':'⚠️ ')+esc(x.r.why||''))+(x.r.snip?'<div class="mut" style="direction:ltr;font-size:11px">'+esc(x.r.snip)+'</div>':'')+'</div>'}).join('')+'</div>'+
+      '<div class="lst">'+res.map(function(x){return '<div><b>'+esc(x.o.code)+(x.o.pn?' ('+x.o.pk+'/'+x.o.pn+')':'')+'</b> '+esc(x.o.name)+' — '+(x.r.ok?'✅ أُرسل':(x.r.ok===null?'❓ ':'⚠️ ')+esc(x.r.why||''))+(x.r.snip?'<div class="mut" style="direction:ltr;font-size:11px">'+esc(x.r.snip)+'</div>':'')+(x.r.ok===null&&fin?'<div style="display:flex;gap:6px;margin-top:4px"><button class="b g kwMk" data-k="'+res.indexOf(x)+'" style="margin:0;padding:8px">✔️ موجود في مدن — علّمه مُرسل</button></div>':'')+'</div>'}).join('')+'</div>'+
       (fin?(test&&res[0]&&res[0].r.ok?'<div class="mut" style="margin-top:8px">✅ التجربة نجحت — تأكد أن الطلب ظهر في قائمة مدن، ثم أرسل الباقي.</div>':'')+'<button class="b g" id="kwBk">رجوع للقائمة</button>':''));
-    var b=document.getElementById('kwBk');if(b)b.onclick=function(){loadQueue().then(review)}}
+    var b=document.getElementById('kwBk');if(b)b.onclick=function(){loadQueue().then(review)};
+    [].forEach.call(box.querySelectorAll('.kwMk'),function(btn){btn.onclick=function(){var x=res[+btn.dataset.k],o=x.o,up={modonCityId:String(o.cid),modonRegionId:String(o.rid)};
+      if(o.pn){up['modonSentParts.'+o.pk]=true;var B=o.base;B.parts=B.parts||{};B.parts[o.pk]=true;if(Object.keys(B.parts).length>=o.pn){up.modonSentAt=Date.now();up.modonQueue=false}}else{up.modonSentAt=Date.now();up.modonQueue=false}
+      up.modonSentBy=(auth.currentUser.email||'').split('@')[0];if(o.col==='orders')up.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
+      db.collection(o.col).doc(o.id).update(up).then(function(){x.r={ok:true};paint(true)}).catch(function(e){alert('تعذّر: '+(e.message||''))})}})}
   paint(false);
   function next(){if(i>=L.length)return Promise.resolve();var o=L[i++];
     return postOne(o).catch(function(e){return {ok:false,why:e.message||String(e)}}).then(function(r){res.push({o:o,r:r});
