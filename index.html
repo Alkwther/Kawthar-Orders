@@ -308,7 +308,7 @@ const LOGO='data:image/webp;base64,UklGRtCCAABXRUJQVlA4WAoAAAAQAAAAPwEAPwEAQUxQS
 const logoImg=c=>`<img class="brand ${c||''}" src="${LOGO}" alt="طلبات الكوثر">`;
 const CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 const DOMAIN='kawthar-promoters.app';
-const APP_VER='1.6';
+const APP_VER='1.8';
 const PROVINCES=['بغداد','البصرة','نينوى','أربيل','النجف','كربلاء','بابل','الأنبار','ذي قار','ديالى','كركوك','واسط','ميسان','المثنى','القادسية','صلاح الدين','دهوك','السليمانية'];
 const STAGES={primary:'الابتدائية',middle:'المتوسطة',secondary:'الإعدادية'};
 const STAGE_PKG_DEF={primary:20000,middle:24000,secondary:28000};
@@ -418,13 +418,22 @@ function watchProfile(){
 }
 function startData(){const L=(q,fn,key)=>S.unsubs.push(q.onSnapshot(sn=>{fn(sn);if(key)S.loaded[key]=1;checkPrices();softRender()},e=>{console.warn(key,e);if(key)S.loaded[key]=1;softRender()}));
   const mapOf=sn=>{const m={};sn.docs.forEach(d=>m[d.id]=d.data());return m};
-  L(db.collection('textbookGrades'),sn=>S.cat.grades=mapOf(sn),'grades');
-  L(db.collection('textbookSubjects'),sn=>S.cat.subjects=mapOf(sn),'subjects');
-  L(db.collection('notebooks'),sn=>S.cat.nb=mapOf(sn),'nb');
-  L(db.collection('workbooks'),sn=>S.cat.wb=mapOf(sn),'wb');
+  /* الكتالوج محفوظ في هاتف المروّج: يُعاد تحميله فقط عندما تغيّر الإدارة شيئاً (settings/catalogVer) */
+  const CK='kwPromCat',CKEYS=['grades','subjects','nb','wb'];
+  const applyCat=c=>{S.cat.grades=c.grades||{};S.cat.subjects=c.subjects||{};S.cat.nb=c.nb||{};S.cat.wb=c.wb||{};CKEYS.forEach(k=>S.loaded[k]=1);checkPrices();softRender()};
+  const readCK=()=>{try{return JSON.parse(localStorage.getItem(CK)||'null')}catch(e){return null}};
+  const c0=readCK();if(c0&&c0.d)applyCat(c0.d);
+  let catBusy=false;
+  S.unsubs.push(db.collection('settings').doc('catalogVer').onSnapshot(async d=>{const v=(d.exists&&d.data().v)||0,c=readCK();
+    if(c&&c.v===v&&Date.now()-c.t<864e5)return;if(catBusy)return;catBusy=true;
+    try{const r=await Promise.all(['textbookGrades','textbookSubjects','notebooks','workbooks'].map(x=>db.collection(x).get()));
+      const dd={grades:mapOf(r[0]),subjects:mapOf(r[1]),nb:mapOf(r[2]),wb:mapOf(r[3])};applyCat(dd);
+      try{localStorage.setItem(CK,JSON.stringify({v,t:Date.now(),d:dd}))}catch(e){}}
+    catch(e){console.warn('catalog',e);CKEYS.forEach(k=>S.loaded[k]=1);softRender()}finally{catBusy=false}
+  },e=>{console.warn('catalogVer',e);CKEYS.forEach(k=>S.loaded[k]=1);softRender()}));
   L(db.collection('settings').doc('textbookPricing'),d=>S.cat.pricing=d.exists?d.data():{},'pricing');
   L(db.collection('settings').doc('deliverySchedule'),d=>S.sched=d.exists?d.data():null,null);
-  L(db.collection('orders').where('promoterId','==',S.pid),sn=>{const m={};sn.docs.forEach(d=>{const x=d.data();m[d.id]={id:d.id,...x,createdAt:ms(x.createdAt)}});S.orders=m},'orders');
+  L(db.collection('orders').where('promoterUid','==',S.user.uid),sn=>{const m={};sn.docs.forEach(d=>{const x=d.data();m[d.id]={id:d.id,...x,createdAt:ms(x.createdAt)}});S.orders=m},'orders');
   L(db.collection('settlements').where('promoterId','==',S.pid),sn=>{S.setl=sn.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.type==='promoter').sort((a,b)=>ms(b.createdAt)-ms(a.createdAt))},'setl');
 }
 window.addEventListener('online',()=>{S.online=true;softRender()});window.addEventListener('offline',()=>{S.online=false;softRender()});
@@ -551,8 +560,8 @@ async function sendOrder(){if(S.sending)return;const f=S.form,e=$('#ferr');e.tex
   const now=Date.now(),d=delivFee(),p=S.prom;
   const doc={studentName:name,studentPhone:phone,phone,altPhone:alt,province:prov,district:dist,landmark:(f.lm||'').trim(),notes:(f.note||'').trim(),
     items,subtotal:c.s,deliveryFee:d,libraryTotal:c.s+d,customerPrice:cp,totalPrice:cp,promoterShareAmount:cp-c.s-d,promoterShareSettled:false,
-    source:'promoter',promoterApp:true,promoterId:S.pid,promoterName:p.name||'',promoterPhone:p.phone||'',promoterUser:p.username||'',
-    fulfillment:'library',fulfillmentTeacherName:null,customerId:null,status:'pending',seenByStaff:false,createdAt:now,deliveringThresholdAt:threshold(now),addedBy:'المروّج: '+(p.name||'')};
+    source:'promoter',promoterApp:true,promoterId:S.pid,promoterUid:S.user.uid,promoterName:p.name||'',promoterPhone:p.phone||'',promoterUser:p.username||'',
+    fulfillment:'library',fulfillmentTeacherName:null,customerId:null,status:'pending',seenByStaff:false,createdAt:now,deliveringThresholdAt:threshold(now),addedBy:'المروّج: '+(p.name||''),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
   S.sending=true;const b=$('#sendBtn');b.disabled=true;b.innerHTML='<span class="spin"></span> جارٍ الإرسال…';
   const ref=db.collection('orders').doc();let queued=false;
   try{await Promise.race([ref.set(doc),new Promise(r=>setTimeout(()=>{queued=true;r()},6000))])}
@@ -610,7 +619,7 @@ function orderSheet(id){const o=S.orders[id];if(!o)return;const s=effSt(o),th=o.
 function cancelOrder(id){sheet(`${sheetHead('إلغاء الطلب؟')}<p class="muted" style="margin:0 0 6px">سيُلغى طلب <b>${esc((S.orders[id]||{}).studentName||'')}</b> ولن يُجهّز.</p>
   <div class="acts"><button class="btn line" onclick="orderSheet('${id}')">تراجع</button><button class="btn danger" id="cxb" onclick="doCancel('${id}')">نعم، إلغاء</button></div>`)}
 async function doCancel(id){const b=$('#cxb');b.disabled=true;b.innerHTML='<span class="spin"></span>';
-  try{await db.collection('orders').doc(id).update({status:'cancelled',cancelledAt:Date.now(),cancelledBy:'promoter'});closeSheet();toast('أُلغي الطلب')}
+  try{await db.collection('orders').doc(id).update({status:'cancelled',cancelledAt:Date.now(),cancelledBy:'promoter',updatedAt:firebase.firestore.FieldValue.serverTimestamp()});closeSheet();toast('أُلغي الطلب')}
   catch(e){b.disabled=false;b.textContent='نعم، إلغاء';toast(e.code==='permission-denied'?'لا يمكن الإلغاء — أدخلت المكتبة الطلب':'تعذر الإلغاء',true)}}
 
 /* ═════════ حسابي ═════════ */

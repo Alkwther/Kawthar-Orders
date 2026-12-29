@@ -5,7 +5,31 @@
    ثم يكتب الحالة في برنامج المكتبة. لا يغيّر أي شيء في مدن. */
 (function(){
 'use strict';
-if(!/\/MerchantPanel/i.test(location.pathname)){alert('افتح لوحة التاجر في موقع مدن (modon-express.net/MerchantPanel) ثم شغّل الزر');return}
+
+function kwProbe5(){
+if(window.__mdP5){window.__mdP5.show();return}
+var L=[],SK=/token|auth|pass|secret|session|cookie|jwt|key|bearer/i;
+function cut(s,n){s=String(s||'');return s.length>n?s.slice(0,n)+'…['+s.length+']':s}
+function red(s){try{var o=typeof s==='string'?JSON.parse(s):s;(function w(x){if(x&&typeof x==='object')for(var k in x){if(SK.test(k))x[k]='***';else w(x[k])}})(o);s=JSON.stringify(o)}catch(e){s=String(s||'')}return s.replace(/(\d{4})\d{5,}/g,'$1•••').replace(/(Bearer\s+)[\w.\-]+/gi,'$1***')}
+function add(m,u,h,b,st,r){if(/\.(js|css|png|jpe?g|svg|woff2?|ico|gif|webp|ttf)(\?|$)/i.test(u))return;L.push({m:m,u:String(u).replace(/(token|auth|key)=([^&]+)/gi,'$1=***'),h:h,b:cut(red(b),400),s:st,r:cut(red(r),1800)});if(L.length>10)L.shift();upd()}
+var of=window.fetch;window.fetch=function(i,o){o=o||{};var u=typeof i==='string'?i:(i&&i.url),m=o.method||(i&&i.method)||'GET',h=[];try{new Headers(o.headers||(i&&i.headers)||{}).forEach(function(v,k){h.push(k)})}catch(e){}
+ return of.apply(this,arguments).then(function(res){try{res.clone().text().then(function(t){add(m,u,h.join(','),o.body,res.status,t)})}catch(e){}return res})};
+var X=XMLHttpRequest.prototype,oo=X.open,os=X.send,oh=X.setRequestHeader;
+X.open=function(m,u){this.__m=m;this.__u=u;this.__h=[];return oo.apply(this,arguments)};
+X.setRequestHeader=function(k,v){(this.__h=this.__h||[]).push(k);return oh.apply(this,arguments)};
+X.send=function(b){var x=this;x.addEventListener('loadend',function(){var t='';try{t=x.responseType===''||x.responseType==='text'?x.responseText:JSON.stringify(x.response)}catch(e){}add(x.__m,x.__u,(x.__h||[]).join(','),b,x.status,t)});return os.apply(this,arguments)};
+function keys(st){var a=[];try{for(var i=0;i<st.length;i++)a.push(st.key(i))}catch(e){}return a.join(',')}
+function net(){try{return performance.getEntriesByType('resource').filter(function(e){return /xmlhttprequest|fetch/.test(e.initiatorType)}).slice(-15).map(function(e){return e.initiatorType[0]+' '+e.name.replace(/(token|auth|key)=([^&]+)/gi,'$1=***')}).join('\n  ')}catch(e){return 'err'}}
+var d=document.createElement('div');d.style.cssText='position:fixed;z-index:2147483647;left:8px;right:8px;bottom:8px;max-height:46vh;background:#0b1a33;color:#fff;border-radius:14px;padding:10px;font:13px/1.5 sans-serif;direction:rtl;display:flex;flex-direction:column;gap:6px';
+d.innerHTML='<b style="color:#e7c87a">🔎 فحص مدن 5 — جاهز</b><span id="m5S">افتح الآن قائمة «الطلبات المسجلة» أو «الكل»، ثم اضغط «نسخ النتيجة».</span><textarea id="m5T" readonly style="flex:1;min-height:90px;direction:ltr;font:11px monospace;border-radius:8px;border:0;padding:6px"></textarea><div style="display:flex;gap:6px"><button id="m5C" style="flex:1;padding:10px;border:0;border-radius:10px;background:#e7c87a;color:#1b1405;font-weight:bold">نسخ النتيجة</button><button id="m5X" style="padding:10px 14px;border:0;border-radius:10px;background:#334;color:#fff">إخفاء</button></div>';
+document.body.appendChild(d);var T=d.querySelector('#m5T');
+function upd(){T.value='MODON-PROBE v5\nURL '+location.href.replace(/(token|auth|key)=([^&]+)/gi,'$1=***')+'\nLS '+keys(localStorage)+'\nSS '+keys(sessionStorage)+'\nCK '+document.cookie.split(';').map(function(c){return c.split('=')[0].trim()}).join(',')+'\nNET\n  '+net()+'\n\n'+L.map(function(x,i){return '#'+(i+1)+' '+x.m+' '+x.u+' -> '+x.s+'\nH: '+x.h+'\nB: '+x.b+'\nR: '+x.r}).join('\n\n');var s=d.querySelector('#m5S');if(L.length)s.textContent='تم تسجيل '+L.length+' — اضغط «نسخ النتيجة»'}
+window.__mdP5={show:function(){d.style.display='flex'}};
+d.querySelector('#m5X').onclick=function(){d.style.display='none'};
+d.querySelector('#m5C').onclick=function(){upd();T.select();try{navigator.clipboard.writeText(T.value).then(function(){alert('تم النسخ ✅ — الصقه وأرسله')},function(){document.execCommand('copy');alert('تم النسخ ✅')})}catch(e){document.execCommand('copy');alert('تم النسخ ✅')}};
+upd();
+}
+if(!/\/MerchantPanel/i.test(location.pathname)){kwProbe5();return}
 if(window.__kwModon){window.__kwModon.show();return}
 var VER='1.3';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
@@ -133,6 +157,7 @@ function writeBack(o,m){var state=classify(m.status),x=o.x,now=Date.now();
   if(x.modonId===m.qr&&x.modonStatus===m.status&&x.modonState===state)return Promise.resolve('same');
   var p={modonId:m.qr,modonStatus:m.status,modonState:state,modonAt:m.at||now,modonSyncAt:now};
   if(o.col==='orders'){
+    p.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
     var hasBooklet=(x.items||[]).some(function(it){return !/^(pkg_|subj_|nb_|wb_)/.test(String(it.bookId||''))});
     if(state==='delivered'){if(!hasBooklet){p.status='completed';p.completedAt=now;p.completedBy='مدن'}else if(x.status==='processing'){p.status='delivering';p.deliveringAt=now}}
     else if(state==='returned'){p.status='cancelled';p.cancelledAt=now;p.cancelledBy='مدن';p.cancelReason='مدن: '+m.status}
