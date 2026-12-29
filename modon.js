@@ -65,7 +65,7 @@ upd();
 var SENDMODE=/\/merchant\/create/i.test(location.pathname);
 if(!SENDMODE&&(!/\/MerchantPanel/i.test(location.pathname)||/add|create|new|store/i.test(location.pathname))){kwProbe6();return}
 if(window.__kwModon){window.__kwModon.show();return}
-var VER='2.2';
+var VER='2.3';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 var FB='https://www.gstatic.com/firebasejs/9.23.0/';
 var BASE=(function(){var i=document.querySelector('input[data-base-url]');var v=i&&i.value;if(v)return v.replace(/\/?$/,'/');return location.origin+'/MerchantPanel/'})();
@@ -354,7 +354,12 @@ function postViaFrame(o){var url=location.origin+'/merchant/create',addr=[o.dist
     setVal(w,q('client_name'),(String(o.name||'').trim()+' '+o.code+(o.pn?' - وصل '+o.pk+'/'+o.pn:'')).trim());
     setVal(w,q('client_mobile'),to07(o.phone));if(o.alt)setVal(w,q('client_mobile2'),to07(o.alt));
     setVal(w,q('city'),String(o.cid));
-    return waitFor(function(){var r=q('region');return r&&[].some.call(r.options,function(x){return x.value===String(o.rid)})},12000).catch(function(){throw new Error('لم تظهر المنطقة المختارة في صفحة مدن')}).then(function(){
+    try{var $=w.jQuery||w.$;if($){$(q('city')).trigger('select2:select');$(q('city')).trigger('change.select2')}}catch(e){}
+    return waitFor(function(){var r=q('region');return r&&[].some.call(r.options,function(x){return x.value===String(o.rid)})},4000).catch(function(){
+      /* الصفحة لم تحمّل مناطق المحافظة تلقائياً ← نضع المنطقة بأنفسنا من قائمة مدن نفسها */
+      var r=q('region');if(!r)throw new Error('خانة المنطقة غير موجودة في صفحة مدن');
+      var nm=((REG[o.cid]||[]).filter(function(x){return x[0]===String(o.rid)})[0]||[])[1]||String(o.rid);
+      r.innerHTML='';var op=d.createElement('option');op.value=String(o.rid);op.textContent=nm;r.appendChild(op);return true}).then(function(){
       setVal(w,q('region'),String(o.rid));setVal(w,q('location'),addr);setVal(w,q('type_name'),'كتب وقرطاسية');setVal(w,q('items_number'),String(Math.max(1,o.qty||1)));
       setVal(w,q('price'),String(o.amt||0));setVal(w,q('package_size'),'1');setVal(w,q('merchant_notes'),('رقم الطلب '+o.code+(o.pn?' — وصل '+o.pk+' من '+o.pn:'')+(o.notes?' — '+o.notes:'')).slice(0,250));
       if(q('replacement'))setVal(w,q('replacement'),'0');if(q('urgent'))setVal(w,q('urgent'),'0');
