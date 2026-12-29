@@ -308,7 +308,7 @@ const LOGO='data:image/webp;base64,UklGRtCCAABXRUJQVlA4WAoAAAAQAAAAPwEAPwEAQUxQS
 const logoImg=c=>`<img class="brand ${c||''}" src="${LOGO}" alt="طلبات الكوثر">`;
 const CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 const DOMAIN='kawthar-promoters.app';
-const APP_VER='1.5';
+const APP_VER='1.6';
 const PROVINCES=['بغداد','البصرة','نينوى','أربيل','النجف','كربلاء','بابل','الأنبار','ذي قار','ديالى','كركوك','واسط','ميسان','المثنى','القادسية','صلاح الدين','دهوك','السليمانية'];
 const STAGES={primary:'الابتدائية',middle:'المتوسطة',secondary:'الإعدادية'};
 const STAGE_PKG_DEF={primary:20000,middle:24000,secondary:28000};
@@ -391,7 +391,7 @@ const fl=k=>S.flash[k]&&Date.now()-S.flash[k]<3000?' flash':'';
 /* ── الحالة ── */
 function effSt(o){if(o.status==='cancelled')return 'cancelled';if(o.status==='completed')return 'completed';
   if(o.status==='delivering')return 'delivering';
-  if(!o.processingAt)return 'pending';const th=o.deliveringThresholdAt||threshold(ms(o.createdAt));return Date.now()>=th?'delivering':'processing'}
+  if(!o.processingAt)return 'pending';const d=new Date(ms(o.processingAt));d.setDate(d.getDate()+1);d.setHours(8,0,0,0);return Date.now()>=d.getTime()?'delivering':'processing'}
 const orderList=()=>Object.values(S.orders).sort((a,b)=>b.createdAt-a.createdAt);
 function totals(){let owed=0,pipe=0,earned=0,cnt=0,done=0;orderList().forEach(o=>{const s=effSt(o),p=+o.promoterShareAmount||0;
   if(s==='cancelled')return;cnt++;if(s==='completed'){done++;earned+=p;if(!o.promoterShareSettled)owed+=p}else pipe+=p});
