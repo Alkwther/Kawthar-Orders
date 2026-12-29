@@ -65,7 +65,7 @@ upd();
 var SENDMODE=/\/merchant\/create/i.test(location.pathname);
 if(!SENDMODE&&(!/\/MerchantPanel/i.test(location.pathname)||/add|create|new|store/i.test(location.pathname))){kwProbe6();return}
 if(window.__kwModon){window.__kwModon.show();return}
-var VER='3.1';
+var VER='3.2';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 var FB='https://www.gstatic.com/firebasejs/9.23.0/';
 var BASE=(function(){var i=document.querySelector('input[data-base-url]');var v=i&&i.value;if(v)return v.replace(/\/?$/,'/');return location.origin+'/MerchantPanel/'})();
@@ -366,8 +366,16 @@ function formOf(o){var fd=new FormData(),f=document.getElementById('add_orders')
   fd.append('replacement','0');fd.append('promocode','');fd.append('urgent','0');fd.append('urgent_datetime_to_deliver','');return fd}
 function txtOf(html){return String(html||'').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ')}
 /* التأكد من مدن نفسه: هل الطلب (أو هذا الوصل) موجود فعلاً؟ — بالبحث برقم الهاتف */
+var GONE=/حذف|محذوف|ملغ|الغاء|إلغاء/;
+/* كل طلبات مدن (غير الممسوحة) التي تحمل رقم طلبنا — بالبحث بهاتف الزبون */
+function codeRows(o){var ph=toModonPhone(o.phone);if(!ph)return Promise.resolve([]);return searchPhone(ph,2).then(function(rows){return rows.filter(function(r){return hasCode((r.client_name||'')+' '+(r.merchant_notes||''),o.code)&&!GONE.test(String(r.statusName||''))})})}
+/* رقم طلبنا لا يتكرر في مدن أكثر من عدد وصولاته: إذا وُجد في مدن من رفعة سابقة → لا يُرفع */
+function knownQr(B){var k=[];if(B.x&&B.x.modonId)String(B.x.modonId).split(',').forEach(function(v){v&&k.push(String(v))});var P=(B.x&&B.x.modonSentParts)||{};Object.keys(P).forEach(function(n){if(typeof P[n]==='string'||typeof P[n]==='number')k.push(String(P[n]))});(B.runQr||[]).forEach(function(v){k.push(String(v))});return k}
+function checkOrder(B){return codeRows(B).then(function(rows){var kn=knownQr(B),foreign=rows.filter(function(r){return kn.indexOf(String(r.qr_id))<0});
+  if(foreign.length)return {block:'رقم الطلب '+B.code+' موجود في مدن ('+foreign.length+(foreign.length>1?' طلبات':' طلب')+': '+foreign.map(function(r){return r.qr_id}).slice(0,6).join('، ')+') — لن يُرفع مرة ثانية. إذا تريد رفعه من جديد امسح السابقة من مدن أولاً'};
+  return {rows:rows}})}
 function findInModon(o){var ph=toModonPhone(o.phone);if(!ph)return Promise.resolve(null);
-  var old=((o.x&&o.x.modonOldIds)||[]).map(String);return searchPhone(ph,2).then(function(rows){return rows.filter(function(r){var t=(r.client_name||'')+' '+(r.merchant_notes||'');if(!hasCode(t,o.code))return false;if(old.indexOf(String(r.qr_id))>=0)return false;if(/حذف|محذوف|ملغ|الغاء|إلغاء/.test(String(r.statusName||'')))return false;
+  return searchPhone(ph,2).then(function(rows){return rows.filter(function(r){var t=(r.client_name||'')+' '+(r.merchant_notes||'');if(!hasCode(t,o.code))return false;if(GONE.test(String(r.statusName||'')))return false;
     if(o.pn){var m=new RegExp('وصل\\s*'+o.pk+'\\s*(/|من)\\s*'+o.pn);return m.test(t)}return true})}).catch(function(){return null})}
 function debugOf(h){var raw=String(h||''),out=[];
   (raw.match(/<script[^>]*>([\s\S]*?)<\/script>/gi)||[]).forEach(function(sc){var t=sc.replace(/<\/?script[^>]*>/gi,'').replace(/\s+/g,' ');if(/[\u0621-\u064A]/.test(t)&&/(swal|toastr|alert|notif|message|success|error|session)/i.test(t))out.push('JS: '+t.slice(0,220))});
@@ -441,8 +449,17 @@ function sendList(L0,test){running=true;var res=[],i=0,t0=Date.now();var L=expan
       up.modonSentBy=(auth.currentUser.email||'').split('@')[0];if(o.col==='orders')up.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
       db.collection(o.col).doc(o.id).update(up).then(function(){x.r={ok:true};paint(true)}).catch(function(e){alert('تعذّر: '+(e.message||''))})}})}
   paint(false);
-  var stop=false;function next(k){if(stop||i>=L.length)return Promise.resolve();var o=L[i++];
-    var pc=preCheck(o);return (pc?Promise.resolve({ok:false,why:pc}):postOne(o,k)).catch(function(e){return {ok:false,why:e.message||String(e)}}).then(function(r){if(!r.ok&&r.why)r.why=nice(r.why);res.push({o:o,r:r});
+  var stop=false,GR=[],gi=0,gm={};L.forEach(function(o){var B=o.base||o,key=o.col+'/'+o.id;if(!gm[key]){gm[key]={B:B,parts:[]};GR.push(gm[key])}gm[key].parts.push(o)});
+  function nextG(k){if(stop||gi>=GR.length)return Promise.resolve();var g=GR[gi++],B=g.B;B.runQr=B.runQr||[];
+    return checkOrder(B).catch(function(){return {rows:null}}).then(function(chk){var j=0;
+      function part(){if(stop||j>=g.parts.length)return Promise.resolve();var o=g.parts[j++];return one(o,k,chk).then(part)}
+      return part()}).then(function(){return nextG(k)})}
+  function one(o,k,chk){
+    var pc=preCheck(o),B=o.base||o,mine=null;
+    if(!pc&&chk&&chk.block)pc=chk.block;
+    if(!pc&&chk&&chk.rows&&o.pn){var re=new RegExp('وصل\\s*'+o.pk+'\\s*(/|من)\\s*'+o.pn);mine=chk.rows.filter(function(r){return re.test((r.client_name||'')+' '+(r.merchant_notes||''))})[0]}
+    if(!pc&&chk&&chk.rows&&!o.pn&&chk.rows.length)mine=chk.rows[0];
+    return (pc?Promise.resolve({ok:false,why:pc}):mine?Promise.resolve({ok:true,already:true,qr:String(mine.qr_id)}):chk&&chk.rows?postViaFrame(o,k):postOne(o,k)).then(function(r){if(r&&r.ok&&r.qr)B.runQr.push(String(r.qr));return r}).catch(function(e){return {ok:false,why:e.message||String(e)}}).then(function(r){if(!r.ok&&r.why)r.why=nice(r.why);res.push({o:o,r:r});
       var up={modonSentAt:Date.now(),modonQueue:false,modonSentBy:(auth.currentUser.email||'').split('@')[0],modonCityId:String(o.cid),modonRegionId:String(o.rid)};if(r.qr&&!o.pn)up.modonId=r.qr;
       if(o.pn){var B=o.base;B.parts=B.parts||{};if(r.ok)B.parts[o.pk]=true;up={};up['modonSentParts.'+o.pk]=r.qr?String(r.qr):true;up.modonCityId=String(o.cid);up.modonRegionId=String(o.rid);
         if(Object.keys(B.parts).length>=o.pn){up.modonSentAt=Date.now();up.modonQueue=false;up.modonSentBy=(auth.currentUser.email||'').split('@')[0]}}
@@ -450,8 +467,8 @@ function sendList(L0,test){running=true;var res=[],i=0,t0=Date.now();var L=expan
       var FVd=firebase.firestore.FieldValue.delete();if(r.ok){up.modonFail=FVd;up.modonFailWhy=FVd;up.modonFailAt=FVd}
       var fu={modonFail:true,modonFailWhy:(o.pn?'وصل '+o.pk+'/'+o.pn+': ':'')+String(r.why||'لم يُرفع').slice(0,300),modonFailAt:Date.now(),modonFailBy:(auth.currentUser.email||'').split('@')[0]};if(o.col==='orders')fu.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
       var w=r.ok?db.collection(o.col).doc(o.id).update(up).catch(function(e){r.why='أُرسل لمدن لكن تعذّر حفظ العلامة: '+(e.message||'')}):r.ok===false?db.collection(o.col).doc(o.id).update(fu).catch(function(){}):Promise.resolve();
-      return w.then(function(){paint(false);if(r.login)stop=true;return new Promise(function(z){setTimeout(z,250)})})}).then(function(){return next(k)})}
-  var ws=[];for(var k=0;k<PAR;k++)ws.push(new Promise(function(z){setTimeout(z,k*600)}).then(next.bind(null,k)));
+      return w.then(function(){paint(false);if(r.login)stop=true;return new Promise(function(z){setTimeout(z,250)})})})}
+  PAR=Math.min(3,GR.length);var ws=[];for(var k=0;k<PAR;k++)ws.push(new Promise(function(z){setTimeout(z,k*600)}).then(nextG.bind(null,k)));
   Promise.all(ws).then(function(){running=false;paint(true)})}
 
 boot();
