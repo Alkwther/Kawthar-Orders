@@ -65,7 +65,7 @@ upd();
 var SENDMODE=/\/merchant\/create/i.test(location.pathname);
 if(!SENDMODE&&(!/\/MerchantPanel/i.test(location.pathname)||/add|create|new|store/i.test(location.pathname))){kwProbe6();return}
 if(window.__kwModon){window.__kwModon.show();return}
-var VER='2.7';
+var VER='2.8';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 var FB='https://www.gstatic.com/firebasejs/9.23.0/';
 var BASE=(function(){var i=document.querySelector('input[data-base-url]');var v=i&&i.value;if(v)return v.replace(/\/?$/,'/');return location.origin+'/MerchantPanel/'})();
@@ -304,6 +304,14 @@ function review(L){Q=L;
   Promise.all(Object.keys(cids).map(function(c){return regions(c)})).then(function(){
     L.forEach(function(o){var m=o.cid?matchRegion(o.cid,o,REG[o.cid]||[]):{id:'',how:'none'};o.rid=m.id;o.how=m.how;o.on=!!(o.cid&&o.rid)&&/^(saved|learned|exact)$/.test(m.how)});
     paintReview()}).catch(function(e){view(head('📤 إرسال الطلبات إلى مدن')+'<div class="err">تعذّر قراءة المناطق من مدن: '+esc(e.message||e)+'</div>')})}
+/* بحث احترافي في مناطق مدن: يتجاهل «ال» والهمزات والتاء المربوطة، ويقبل خطأ حرف واحد */
+function mdW(t){return String(t||'').replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[^\u0621-\u064Aa-z0-9]+/gi,' ').trim().toLowerCase()
+  .split(' ').filter(Boolean).map(function(w){return w.length>3&&w.indexOf('ال')===0?w.slice(2):(w.length>4&&w.indexOf('وال')===0?w.slice(3):w)})}
+function mdL1(a,b){if(Math.abs(a.length-b.length)>1)return false;var i=0,j=0,e=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++e>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return e+(a.length-i)+(b.length-j)<=1}
+function mdFind(cid,q){var L=(REG[cid]||[]),qw=mdW(q);if(!qw.length)return [];var qj=qw.join(' '),out=[];
+  L.forEach(function(r){var rw=mdW(r[1]),rj=rw.join(' '),sc=0,ok=true;qw.forEach(function(w){if(!ok)return;var b=0;rw.forEach(function(x){if(x===w)b=Math.max(b,6);else if(x.indexOf(w)===0)b=Math.max(b,4);else if(x.indexOf(w)>=0)b=Math.max(b,2);else if(w.length>=4&&(mdL1(x,w)||mdL1(x.slice(0,w.length),w)))b=Math.max(b,1)});
+    if(!b&&rj.replace(/ /g,'').indexOf(w)>=0)b=1;if(!b)ok=false;sc+=b});if(!ok)return;if(rj===qj)sc+=100;else if(rj.indexOf(qj)===0)sc+=30;out.push({id:String(r[0]),name:r[1],sc:sc})});
+  return out.sort(function(a,b){return b.sc-a.sc||a.name.length-b.name.length}).slice(0,25)}
 function paintReview(){
   var bad=Q.filter(function(o){return !o.cid||!o.rid||!/^(saved|learned|exact)$/.test(o.how)}).length;
   var h=head('📤 إرسال الطلبات إلى مدن')+'<div class="mut">'+Q.length+' طلب منتظر'+(bad?' · <b style="color:#fca5a5">⚠️ '+bad+' تحتاج اختيار المنطقة</b>':'')+'</div><div class="lst" style="max-height:44vh">'+
@@ -311,7 +319,7 @@ function paintReview(){
     return '<div style="padding:8px 0"><label style="display:flex;gap:6px;align-items:center;color:#fff;font-size:14px"><input type="checkbox" data-i="'+i+'" class="kwC" style="width:auto;margin:0" '+(o.on?'checked':'')+'> <b>'+esc(o.code)+'</b> '+esc(o.name)+' · '+esc(to07(o.phone))+' · '+(o.amt||0).toLocaleString('en')+'</label>'+
       '<div class="mut">'+esc([o.prov,o.dist,o.lm].filter(Boolean).join(' — '))+'</div>'+
       '<div class="mut">'+(o.rcp?'🧾 '+o.rcp.length+' وصولات: '+o.rcp.map(function(a){return (+a).toLocaleString('en')}).join(' + ')+(o.rcp.reduce(function(a,b){return a+(+b)},0)!==o.amt?' <b style="color:#fca5a5">⚠️ المجموع لا يساوي '+(o.amt||0).toLocaleString('en')+'</b>':''):'🧾 وصل واحد')+' · <a href="#" class="kwSp" data-i="'+i+'" style="color:#e7c87a">✂️ تقسيم</a></div>'+
-      (o.cid?'<div style="display:flex;gap:6px;align-items:center"><span style="white-space:nowrap">'+esc(cityName(o.cid))+'</span><select data-r="'+i+'" class="kwR" style="margin:4px 0;'+(ws?'outline:3px solid #f59e0b':'')+'"><option value="">— اختر المنطقة —</option>'+(REG[o.cid]||[]).map(function(r){return '<option value="'+esc(r[0])+'"'+(r[0]===o.rid?' selected':'')+'>'+esc(r[1])+'</option>'}).join('')+'</select></div>'+(ws&&o.cid?'<div class="mut" style="color:#fcd34d">⚠️ المنطقة غير مؤكدة من الموظف — اخترها من القائمة ليُحدَّد الطلب</div>':'')
+      (o.cid?'<div style="display:flex;gap:6px;align-items:center"><span style="white-space:nowrap">'+esc(cityName(o.cid))+'</span><select data-r="'+i+'" class="kwR" style="margin:4px 0;'+(ws?'outline:3px solid #f59e0b':'')+'"><option value="">— اختر المنطقة —</option>'+(REG[o.cid]||[]).map(function(r){return '<option value="'+esc(r[0])+'"'+(r[0]===o.rid?' selected':'')+'>'+esc(r[1])+'</option>'}).join('')+'</select></div>'+'<input class="kwRS" data-i="'+i+'" placeholder="🔎 ابحث عن القضاء أو الناحية…" autocomplete="off" style="margin:2px 0;'+(ws?'outline:3px solid #f59e0b':'')+'"><div class="kwRL" data-i="'+i+'" style="display:none;background:#fff;border-radius:10px;max-height:200px;overflow:auto;margin-bottom:4px"></div>'+(ws&&o.cid?'<div class="mut" style="color:#fcd34d">⚠️ المنطقة غير مؤكدة من الموظف — اخترها من القائمة ليُحدَّد الطلب</div>':'')
        :'<div class="err">⚠️ المحافظة غير معروفة: '+esc(o.prov||'—')+'</div>')+'</div>'}).join('')+'</div>'+
   '<button class="b g" id="kwSA">📤 إرسال المحدد إلى مدن</button><button class="b s" id="kwBk">رجوع</button>';
   view(h);
@@ -323,6 +331,11 @@ function paintReview(){
   [].forEach.call(box.querySelectorAll('.kwR'),function(s){s.onchange=function(){var o=Q[+s.dataset.r];o.rid=s.value;o.on=!!s.value;
     if(s.value){var mp=rget(RMAP_K);if(o.dist)mp[o.cid+'|'+nrm(o.dist)]=s.value;rset(RMAP_K,mp);var df=rget(RDEF_K);if(!df[o.cid]&&(o.how==='none'||o.how==='default')){df[o.cid]=s.value;rset(RDEF_K,df)}o.how='learned'}
     paintReview()}});
+  [].forEach.call(box.querySelectorAll('.kwRS'),function(inp){var i=+inp.dataset.i,o=Q[i],L=box.querySelector('.kwRL[data-i="'+i+'"]');
+    inp.oninput=function(){var r=mdFind(o.cid,inp.value);L.innerHTML=r.length?r.map(function(x){return '<div class="kwRI" data-id="'+esc(x.id)+'" style="padding:10px 12px;border-bottom:1px solid #eee;color:#14213D;cursor:pointer">📍 '+esc(x.name)+'</div>'}).join(''):'<div style="padding:10px 12px;color:#888">لا توجد منطقة بهذا الاسم — جرّب جزءاً من الاسم</div>';L.style.display=inp.value.trim()?'block':'none'};
+    L.onmousedown=function(e){e.preventDefault()};
+    L.onclick=function(e){var it=e.target.closest('.kwRI');if(!it)return;o.rid=it.dataset.id;o.on=true;var mp=rget(RMAP_K);if(o.dist)mp[o.cid+'|'+nrm(o.dist)]=o.rid;rset(RMAP_K,mp);o.how='learned';
+      if(o.col){var up={modonCityId:String(o.cid),modonRegionId:String(o.rid)};if(o.col==='orders')up.updatedAt=firebase.firestore.FieldValue.serverTimestamp();db.collection(o.col).doc(o.id).update(up).catch(function(){})}paintReview()}});
   document.getElementById('kwBk').onclick=function(){sendHome(auth.currentUser)};
   document.getElementById('kwSA').onclick=function(){var p=Q.filter(function(o){return o.on&&o.cid&&o.rid});if(!p.length)return alert('لا يوجد طلب محدد');sendList(p,false)};
 }
