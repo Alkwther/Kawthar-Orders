@@ -65,7 +65,7 @@ upd();
 var SENDMODE=/\/merchant\/create/i.test(location.pathname);
 if(!SENDMODE&&(!/\/MerchantPanel/i.test(location.pathname)||/add|create|new|store/i.test(location.pathname))){kwProbe6();return}
 if(window.__kwModon){window.__kwModon.show();return}
-var VER='3.0';
+var VER='3.1';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 var FB='https://www.gstatic.com/firebasejs/9.23.0/';
 var BASE=(function(){var i=document.querySelector('input[data-base-url]');var v=i&&i.value;if(v)return v.replace(/\/?$/,'/');return location.origin+'/MerchantPanel/'})();
@@ -285,7 +285,8 @@ function typeOf(o){var its=o.its||[];if(!its.length)return 'كتب وقرطاس�
   var sh=its.map(function(x){return rep(rep(x.n,ORD_F),ORD_S)+(x.q>1?' ×'+x.q:'')}),out='',k=0;
   for(;k<sh.length;k++){var nx=(out?out+' - ':'')+sh[k],rest=sh.length-k-1,tail=rest?' +'+rest+' أخرى':'';if(nx.length+tail.length>80&&out)break;out=nx}
   if(k<sh.length)out+=' +'+(sh.length-k)+' أخرى';return out.slice(0,80)}
-function qtyOf(o){var its=o.its||[];if(!its.length||its.some(function(x){return x.rc}))return 1;return Math.max(1,its.reduce(function(s,x){return s+(+x.q||1)},0))}
+/* الكمية = عدد الوصولات (وصل واحد = 1، وصلان = 2 في كل وصل، …) */
+function qtyOf(o){return Math.max(1,+o.pn||1)}
 function loadQueue(){var L=[],seen={};
   var a=db.collection('pressOrders').where('modonQueue','==',true).get().then(function(sn){sn.docs.forEach(function(d){var x=d.data();if(x.modonSentAt||x.modonId)return;if(x.status==='cancelled'||x.returned)return;
     seen[x.pressCode||d.id]=1;L.push({col:'pressOrders',id:d.id,x:x,code:x.pressCode||'',name:x.studentName,phone:x.studentPhone,alt:x.altPhone,prov:x.province,dist:x.district,lm:x.landmark,addr:x.address,amt:+x.totalPrice||0,its:itsPress(x.items),notes:x.notes||'',mcity:x.modonCityId,mreg:x.modonRegionId,rcp:(x.receipts||[]).length>1?x.receipts:null,parts:x.modonSentParts||{}})})});
