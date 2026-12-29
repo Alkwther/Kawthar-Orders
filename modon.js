@@ -65,7 +65,7 @@ upd();
 var SENDMODE=/\/merchant\/create/i.test(location.pathname);
 if(!SENDMODE&&(!/\/MerchantPanel/i.test(location.pathname)||/add|create|new|store/i.test(location.pathname))){kwProbe6();return}
 if(window.__kwModon){window.__kwModon.show();return}
-var VER='2.6';
+var VER='2.7';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 var FB='https://www.gstatic.com/firebasejs/9.23.0/';
 var BASE=(function(){var i=document.querySelector('input[data-base-url]');var v=i&&i.value;if(v)return v.replace(/\/?$/,'/');return location.origin+'/MerchantPanel/'})();
@@ -165,6 +165,11 @@ function loadOrders(days){var since=Date.now()-days*864e5,L=[];
 function resolve(o){
   var NR=(o.x.receipts||[]).length;
   if(o.x.modonId&&NR<2&&String(o.x.modonId).indexOf(',')<0)return story(o.x.modonId).then(function(s){return s?{m:s,how:'id'}:{none:true}});
+  var PT=o.x.modonSentParts||{},pids=[];for(var pk=1;pk<=NR;pk++)if(typeof PT[pk]==='string'||typeof PT[pk]==='number')pids.push(String(PT[pk]));
+  if(NR>1&&pids.length===NR)return Promise.all(pids.map(story)).then(function(ss){ss=ss.filter(Boolean);if(!ss.length)return {none:true};
+    var st=ss.map(function(x){return classify(x.status)}),dl=st.filter(function(x){return x==='delivered'}).length,rt=st.filter(function(x){return x==='returned'}).length;
+    var fs=dl>=NR?'delivered':rt?'problem':'transit',txt=dl>=NR?'تم التسليم — كل الوصولات ('+NR+')':rt?'وصل راجع ('+rt+' من '+NR+') — راجعه':'في التوصيل — واصل '+dl+' من '+NR;
+    return {m:{qr:pids.join(','),status:txt,forceState:fs,statusId:'',at:Math.max.apply(null,ss.map(function(x){return x.at||0})),name:ss[0].name||'',notes:''},how:'id×'+NR}});
   var phones=[toModonPhone(o.phone),toModonPhone(o.alt),toModonPhone(o.alt2)].filter(function(v,i,a){return v&&a.indexOf(v)===i});
   if(!phones.length)return Promise.resolve({none:true,why:'لا يوجد رقم هاتف'});
   var found=[];
@@ -297,16 +302,16 @@ function review(L){Q=L;
   var cids={};L.forEach(function(o){o.cid=+o.mcity||cityId(o.prov);if(o.cid)cids[o.cid]=1});
   view(head('📤 إرسال الطلبات إلى مدن')+'<div class="mut">⏳ جارٍ تحميل المناطق…</div>');
   Promise.all(Object.keys(cids).map(function(c){return regions(c)})).then(function(){
-    L.forEach(function(o){var m=o.cid?matchRegion(o.cid,o,REG[o.cid]||[]):{id:'',how:'none'};o.rid=m.id;o.how=m.how;o.on=!!(o.cid&&o.rid)});
+    L.forEach(function(o){var m=o.cid?matchRegion(o.cid,o,REG[o.cid]||[]):{id:'',how:'none'};o.rid=m.id;o.how=m.how;o.on=!!(o.cid&&o.rid)&&/^(saved|learned|exact)$/.test(m.how)});
     paintReview()}).catch(function(e){view(head('📤 إرسال الطلبات إلى مدن')+'<div class="err">تعذّر قراءة المناطق من مدن: '+esc(e.message||e)+'</div>')})}
 function paintReview(){
-  var bad=Q.filter(function(o){return !o.cid||!o.rid}).length;
+  var bad=Q.filter(function(o){return !o.cid||!o.rid||!/^(saved|learned|exact)$/.test(o.how)}).length;
   var h=head('📤 إرسال الطلبات إلى مدن')+'<div class="mut">'+Q.length+' طلب منتظر'+(bad?' · <b style="color:#fca5a5">⚠️ '+bad+' تحتاج اختيار المنطقة</b>':'')+'</div><div class="lst" style="max-height:44vh">'+
-  Q.map(function(o,i){var ws=(o.how==='default'||o.how==='none'||!o.cid);
+  Q.map(function(o,i){var ws=!/^(saved|learned|exact)$/.test(o.how)||!o.cid;
     return '<div style="padding:8px 0"><label style="display:flex;gap:6px;align-items:center;color:#fff;font-size:14px"><input type="checkbox" data-i="'+i+'" class="kwC" style="width:auto;margin:0" '+(o.on?'checked':'')+'> <b>'+esc(o.code)+'</b> '+esc(o.name)+' · '+esc(to07(o.phone))+' · '+(o.amt||0).toLocaleString('en')+'</label>'+
       '<div class="mut">'+esc([o.prov,o.dist,o.lm].filter(Boolean).join(' — '))+'</div>'+
       '<div class="mut">'+(o.rcp?'🧾 '+o.rcp.length+' وصولات: '+o.rcp.map(function(a){return (+a).toLocaleString('en')}).join(' + ')+(o.rcp.reduce(function(a,b){return a+(+b)},0)!==o.amt?' <b style="color:#fca5a5">⚠️ المجموع لا يساوي '+(o.amt||0).toLocaleString('en')+'</b>':''):'🧾 وصل واحد')+' · <a href="#" class="kwSp" data-i="'+i+'" style="color:#e7c87a">✂️ تقسيم</a></div>'+
-      (o.cid?'<div style="display:flex;gap:6px;align-items:center"><span style="white-space:nowrap">'+esc(cityName(o.cid))+'</span><select data-r="'+i+'" class="kwR" style="margin:4px 0;'+(ws?'outline:3px solid #f59e0b':'')+'"><option value="">— اختر المنطقة —</option>'+(REG[o.cid]||[]).map(function(r){return '<option value="'+esc(r[0])+'"'+(r[0]===o.rid?' selected':'')+'>'+esc(r[1])+'</option>'}).join('')+'</select></div>'+(o.how==='default'?'<div class="mut">⚠️ منطقة افتراضية — العنوان الكامل يُكتب في أقرب نقطة دالة</div>':'')
+      (o.cid?'<div style="display:flex;gap:6px;align-items:center"><span style="white-space:nowrap">'+esc(cityName(o.cid))+'</span><select data-r="'+i+'" class="kwR" style="margin:4px 0;'+(ws?'outline:3px solid #f59e0b':'')+'"><option value="">— اختر المنطقة —</option>'+(REG[o.cid]||[]).map(function(r){return '<option value="'+esc(r[0])+'"'+(r[0]===o.rid?' selected':'')+'>'+esc(r[1])+'</option>'}).join('')+'</select></div>'+(ws&&o.cid?'<div class="mut" style="color:#fcd34d">⚠️ المنطقة غير مؤكدة من الموظف — اخترها من القائمة ليُحدَّد الطلب</div>':'')
        :'<div class="err">⚠️ المحافظة غير معروفة: '+esc(o.prov||'—')+'</div>')+'</div>'}).join('')+'</div>'+
   '<button class="b g" id="kwSA">📤 إرسال المحدد إلى مدن</button><button class="b s" id="kwBk">رجوع</button>';
   view(h);
@@ -333,7 +338,7 @@ function formOf(o){var fd=new FormData(),f=document.getElementById('add_orders')
 function txtOf(html){return String(html||'').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ')}
 /* التأكد من مدن نفسه: هل الطلب (أو هذا الوصل) موجود فعلاً؟ — بالبحث برقم الهاتف */
 function findInModon(o){var ph=toModonPhone(o.phone);if(!ph)return Promise.resolve(null);
-  return searchPhone(ph,2).then(function(rows){return rows.filter(function(r){var t=(r.client_name||'')+' '+(r.merchant_notes||'');if(!hasCode(t,o.code))return false;
+  var old=((o.x&&o.x.modonOldIds)||[]).map(String);return searchPhone(ph,2).then(function(rows){return rows.filter(function(r){var t=(r.client_name||'')+' '+(r.merchant_notes||'');if(!hasCode(t,o.code))return false;if(old.indexOf(String(r.qr_id))>=0)return false;if(/حذف|محذوف|ملغ|الغاء|إلغاء/.test(String(r.statusName||'')))return false;
     if(o.pn){var m=new RegExp('وصل\\s*'+o.pk+'\\s*(/|من)\\s*'+o.pn);return m.test(t)}return true})}).catch(function(){return null})}
 function debugOf(h){var raw=String(h||''),out=[];
   (raw.match(/<script[^>]*>([\s\S]*?)<\/script>/gi)||[]).forEach(function(sc){var t=sc.replace(/<\/?script[^>]*>/gi,'').replace(/\s+/g,' ');if(/[\u0621-\u064A]/.test(t)&&/(swal|toastr|alert|notif|message|success|error|session)/i.test(t))out.push('JS: '+t.slice(0,220))});
@@ -404,7 +409,7 @@ function sendList(L0,test){running=true;var res=[],i=0,t0=Date.now();var L=expan
   var stop=false;function next(k){if(stop||i>=L.length)return Promise.resolve();var o=L[i++];
     return postOne(o,k).catch(function(e){return {ok:false,why:e.message||String(e)}}).then(function(r){res.push({o:o,r:r});
       var up={modonSentAt:Date.now(),modonQueue:false,modonSentBy:(auth.currentUser.email||'').split('@')[0],modonCityId:String(o.cid),modonRegionId:String(o.rid)};if(r.qr&&!o.pn)up.modonId=r.qr;
-      if(o.pn){var B=o.base;B.parts=B.parts||{};if(r.ok)B.parts[o.pk]=true;up={};up['modonSentParts.'+o.pk]=true;up.modonCityId=String(o.cid);up.modonRegionId=String(o.rid);
+      if(o.pn){var B=o.base;B.parts=B.parts||{};if(r.ok)B.parts[o.pk]=true;up={};up['modonSentParts.'+o.pk]=r.qr?String(r.qr):true;up.modonCityId=String(o.cid);up.modonRegionId=String(o.rid);
         if(Object.keys(B.parts).length>=o.pn){up.modonSentAt=Date.now();up.modonQueue=false;up.modonSentBy=(auth.currentUser.email||'').split('@')[0]}}
       if(o.col==='orders')up.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
       var w=r.ok?db.collection(o.col).doc(o.id).update(up).catch(function(e){r.why='أُرسل لمدن لكن تعذّر حفظ العلامة: '+(e.message||'')}):Promise.resolve();
