@@ -65,7 +65,7 @@ upd();
 var SENDMODE=/\/merchant\/create/i.test(location.pathname);
 if(!SENDMODE&&(!/\/MerchantPanel/i.test(location.pathname)||/add|create|new|store/i.test(location.pathname))){kwProbe6();return}
 if(window.__kwModon){window.__kwModon.show();return}
-var VER='2.4';
+var VER='2.5';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 var FB='https://www.gstatic.com/firebasejs/9.23.0/';
 var BASE=(function(){var i=document.querySelector('input[data-base-url]');var v=i&&i.value;if(v)return v.replace(/\/?$/,'/');return location.origin+'/MerchantPanel/'})();
@@ -340,16 +340,16 @@ function debugOf(h){var raw=String(h||''),out=[];
   (raw.match(/<script[^>]*>([\s\S]*?)<\/script>/gi)||[]).forEach(function(sc){var t=sc.replace(/<\/?script[^>]*>/gi,'').replace(/\s+/g,' ');if(/[\u0621-\u064A]/.test(t)&&/(swal|toastr|alert|notif|message|success|error|session)/i.test(t))out.push('JS: '+t.slice(0,220))});
   (raw.match(/<[^>]+class="[^"]*(alert|toast|invalid|error|success|danger|is-invalid)[^"]*"[^>]*>[\s\S]{0,200}?</gi)||[]).forEach(function(x){var t=x.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();if(t)out.push('EL: '+t.slice(0,160))});
   return out.slice(0,6).join(' || ').slice(0,900)}
-function postOne(o){return findInModon(o).then(function(pre){if(pre&&pre.length)return {ok:true,already:true,qr:String(pre[0].qr_id||'')};return postViaFrame(o)})}
+function postOne(o,k){return findInModon(o).then(function(pre){if(pre&&pre.length)return {ok:true,already:true,qr:String(pre[0].qr_id||'')};return postViaFrame(o,k)})}
 /* الإرسال بنفس نموذج مدن الحقيقي (داخل إطار مخفي) — حتى تعمل كل أكواد الصفحة كما لو أن الموظف كتب الطلب بيده */
-var FR=null;
-function frameLoad(url){return new Promise(function(res,rej){if(!FR){FR=document.createElement('iframe');FR.style.cssText='position:fixed;width:1px;height:1px;left:-9999px;top:0;opacity:0';document.body.appendChild(FR)}
+var FRS=[];
+function frameLoad(url,k){k=k||0;return new Promise(function(res,rej){var FR=FRS[k];if(!FR){FR=FRS[k]=document.createElement('iframe');FR.style.cssText='position:fixed;width:1px;height:1px;left:-9999px;top:0;opacity:0';document.body.appendChild(FR)}
   var t=setTimeout(function(){rej(new Error('انتهت مهلة تحميل صفحة مدن'))},30000);FR.onload=function(){clearTimeout(t);res(FR)};FR.src=url})}
 function waitFor(fn,ms){var t0=Date.now();return new Promise(function(res,rej){(function p(){var v;try{v=fn()}catch(e){}if(v)return res(v);if(Date.now()-t0>ms)return rej(new Error('timeout'));setTimeout(p,150)})()})}
 function setVal(w,el,v){if(!el)return;var $=w.jQuery||w.$;if(el.tagName==='SELECT'){el.value=v}else{var pr=Object.getPrototypeOf(el),d=Object.getOwnPropertyDescriptor(pr,'value');if(d&&d.set)d.set.call(el,v);else el.value=v}
   ['input','change','keyup','blur'].forEach(function(ev){try{el.dispatchEvent(new w.Event(ev,{bubbles:true}))}catch(e){}});if($)try{$(el).val(v).trigger('change')}catch(e){}}
-function postViaFrame(o){var url=location.origin+'/merchant/create',addr=[o.dist,o.lm||'',(o.addr&&o.addr!==o.lm?o.addr:'')].filter(Boolean).join(' - ').replace(/\s+/g,' ').slice(0,250);
-  return frameLoad(url).then(function(fr){var w=fr.contentWindow,d=w.document;return waitFor(function(){return d.getElementById('add_orders')&&d.getElementById('city')},15000).then(function(){
+function postViaFrame(o,k){var url=location.origin+'/merchant/create',addr=[o.dist,o.lm||'',(o.addr&&o.addr!==o.lm?o.addr:'')].filter(Boolean).join(' - ').replace(/\s+/g,' ').slice(0,250);
+  return frameLoad(url,k).then(function(fr){var w=fr.contentWindow,d=w.document;return waitFor(function(){return d.getElementById('add_orders')&&d.getElementById('city')},15000).then(function(){
     var q=function(id){return d.getElementById(id)};
     setVal(w,q('client_name'),(String(o.name||'').trim()+' '+o.code+(o.pn?' - وصل '+o.pk+'/'+o.pn:'')).trim());
     setVal(w,q('client_mobile'),to07(o.phone));if(o.alt)setVal(w,q('client_mobile2'),to07(o.alt));
@@ -390,9 +390,9 @@ function postOne0(o){return fetch(location.origin+'/merchant/create',{method:'PO
     if(rows)return {ok:false,why:'لم يظهر في مدن بعد الإرسال (تأكدت بالبحث برقم الهاتف)',snip:dbg};
     return {ok:null,why:'رد غير معروف من مدن — تأكد في قائمة مدن',snip:dbg}})})})}
 function expand(L){var out=[];L.forEach(function(o){if(o.rcp&&o.rcp.length>1){var n=o.rcp.length;o.rcp.forEach(function(a,k){if(o.parts&&o.parts[k+1])return;out.push(Object.assign({},o,{amt:+a,qty:1,pk:k+1,pn:n,base:o}))})}else out.push(o)});return out}
-function sendList(L0,test){running=true;var res=[],i=0;var L=expand(L0);if(test)L=L.slice(0,1);
+function sendList(L0,test){running=true;var res=[],i=0,t0=Date.now();var L=expand(L0);if(test)L=L.slice(0,1);var PAR=Math.min(3,L.length);
   function paint(fin){var okN=res.filter(function(r){return r.r.ok}).length,fN=res.length-okN;
-    view(head('📤 إرسال الطلبات إلى مدن')+'<div class="mut">'+(fin?'انتهى':'جارٍ الإرسال…')+' '+res.length+' / '+L.length+'</div><div class="bar"><i style="width:'+Math.round(res.length/L.length*100)+'%"></i></div>'+
+    view(head('📤 إرسال الطلبات إلى مدن')+'<div class="mut">'+(fin?'انتهى':'جارٍ الإرسال… ('+PAR+' بنفس الوقت)')+' '+res.length+' / '+L.length+(fin?' · خلال '+Math.round((Date.now()-t0)/1000)+' ثانية':'')+'</div><div class="bar"><i style="width:'+Math.round(res.length/L.length*100)+'%"></i></div>'+
       '<div class="grid"><div class="m"><b>'+okN+'</b><span>✅ أُرسل</span></div><div class="m"><b>'+fN+'</b><span>⚠️ لم يُرسل</span></div></div>'+
       '<div class="lst">'+res.map(function(x){return '<div><b>'+esc(x.o.code)+(x.o.pn?' ('+x.o.pk+'/'+x.o.pn+')':'')+'</b> '+esc(x.o.name)+' — '+(x.r.ok?(x.r.already?'✅ موجود في مدن مسبقاً — لم يُكرر':'✅ أُرسل')+(x.r.qr?' · رقم مدن '+esc(x.r.qr):''):(x.r.ok===null?'❓ ':'⚠️ ')+esc(x.r.why||''))+(x.r.snip?'<div class="mut" style="direction:ltr;font-size:11px">'+esc(x.r.snip)+'</div>':'')+(x.r.ok===null&&fin?'<div style="display:flex;gap:6px;margin-top:4px"><button class="b g kwMk" data-k="'+res.indexOf(x)+'" style="margin:0;padding:8px">✔️ موجود في مدن — علّمه مُرسل</button></div>':'')+'</div>'}).join('')+'</div>'+
       (fin?(test&&res[0]&&res[0].r.ok?'<div class="mut" style="margin-top:8px">✅ التجربة نجحت — تأكد أن الطلب ظهر في قائمة مدن، ثم أرسل الباقي.</div>':'')+'<button class="b g" id="kwBk">رجوع للقائمة</button>':''));
@@ -402,15 +402,16 @@ function sendList(L0,test){running=true;var res=[],i=0;var L=expand(L0);if(test)
       up.modonSentBy=(auth.currentUser.email||'').split('@')[0];if(o.col==='orders')up.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
       db.collection(o.col).doc(o.id).update(up).then(function(){x.r={ok:true};paint(true)}).catch(function(e){alert('تعذّر: '+(e.message||''))})}})}
   paint(false);
-  function next(){if(i>=L.length)return Promise.resolve();var o=L[i++];
-    return postOne(o).catch(function(e){return {ok:false,why:e.message||String(e)}}).then(function(r){res.push({o:o,r:r});
+  var stop=false;function next(k){if(stop||i>=L.length)return Promise.resolve();var o=L[i++];
+    return postOne(o,k).catch(function(e){return {ok:false,why:e.message||String(e)}}).then(function(r){res.push({o:o,r:r});
       var up={modonSentAt:Date.now(),modonQueue:false,modonSentBy:(auth.currentUser.email||'').split('@')[0],modonCityId:String(o.cid),modonRegionId:String(o.rid)};if(r.qr&&!o.pn)up.modonId=r.qr;
       if(o.pn){var B=o.base;B.parts=B.parts||{};if(r.ok)B.parts[o.pk]=true;up={};up['modonSentParts.'+o.pk]=true;up.modonCityId=String(o.cid);up.modonRegionId=String(o.rid);
         if(Object.keys(B.parts).length>=o.pn){up.modonSentAt=Date.now();up.modonQueue=false;up.modonSentBy=(auth.currentUser.email||'').split('@')[0]}}
       if(o.col==='orders')up.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
       var w=r.ok?db.collection(o.col).doc(o.id).update(up).catch(function(e){r.why='أُرسل لمدن لكن تعذّر حفظ العلامة: '+(e.message||'')}):Promise.resolve();
-      return w.then(function(){paint(false);if(r.login)i=L.length;return new Promise(function(z){setTimeout(z,900)})})}).then(next)}
-  next().then(function(){running=false;paint(true)})}
+      return w.then(function(){paint(false);if(r.login)stop=true;return new Promise(function(z){setTimeout(z,250)})})}).then(function(){return next(k)})}
+  var ws=[];for(var k=0;k<PAR;k++)ws.push(new Promise(function(z){setTimeout(z,k*600)}).then(next.bind(null,k)));
+  Promise.all(ws).then(function(){running=false;paint(true)})}
 
 boot();
 })();
