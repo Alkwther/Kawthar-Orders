@@ -65,7 +65,7 @@ upd();
 var SENDMODE=/\/merchant\/create/i.test(location.pathname);
 if(!SENDMODE&&(!/\/MerchantPanel/i.test(location.pathname)||/add|create|new|store/i.test(location.pathname))){kwProbe6();return}
 if(window.__kwModon){window.__kwModon.show();return}
-var VER='2.5';
+var VER='2.6';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 var FB='https://www.gstatic.com/firebasejs/9.23.0/';
 var BASE=(function(){var i=document.querySelector('input[data-base-url]');var v=i&&i.value;if(v)return v.replace(/\/?$/,'/');return location.origin+'/MerchantPanel/'})();
@@ -308,7 +308,7 @@ function paintReview(){
       '<div class="mut">'+(o.rcp?'🧾 '+o.rcp.length+' وصولات: '+o.rcp.map(function(a){return (+a).toLocaleString('en')}).join(' + ')+(o.rcp.reduce(function(a,b){return a+(+b)},0)!==o.amt?' <b style="color:#fca5a5">⚠️ المجموع لا يساوي '+(o.amt||0).toLocaleString('en')+'</b>':''):'🧾 وصل واحد')+' · <a href="#" class="kwSp" data-i="'+i+'" style="color:#e7c87a">✂️ تقسيم</a></div>'+
       (o.cid?'<div style="display:flex;gap:6px;align-items:center"><span style="white-space:nowrap">'+esc(cityName(o.cid))+'</span><select data-r="'+i+'" class="kwR" style="margin:4px 0;'+(ws?'outline:3px solid #f59e0b':'')+'"><option value="">— اختر المنطقة —</option>'+(REG[o.cid]||[]).map(function(r){return '<option value="'+esc(r[0])+'"'+(r[0]===o.rid?' selected':'')+'>'+esc(r[1])+'</option>'}).join('')+'</select></div>'+(o.how==='default'?'<div class="mut">⚠️ منطقة افتراضية — العنوان الكامل يُكتب في أقرب نقطة دالة</div>':'')
        :'<div class="err">⚠️ المحافظة غير معروفة: '+esc(o.prov||'—')+'</div>')+'</div>'}).join('')+'</div>'+
-  '<button class="b g" id="kwS1">📤 إرسال أول طلب للتجربة</button><button class="b s" id="kwSA">📤 إرسال كل المحدد</button><button class="b s" id="kwBk">رجوع</button>';
+  '<button class="b g" id="kwSA">📤 إرسال المحدد إلى مدن</button><button class="b s" id="kwBk">رجوع</button>';
   view(h);
   [].forEach.call(box.querySelectorAll('.kwC'),function(c){c.onchange=function(){Q[+c.dataset.i].on=c.checked}});
   [].forEach.call(box.querySelectorAll('.kwSp'),function(a){a.onclick=function(e){e.preventDefault();var o=Q[+a.dataset.i];
@@ -319,8 +319,7 @@ function paintReview(){
     if(s.value){var mp=rget(RMAP_K);if(o.dist)mp[o.cid+'|'+nrm(o.dist)]=s.value;rset(RMAP_K,mp);var df=rget(RDEF_K);if(!df[o.cid]&&(o.how==='none'||o.how==='default')){df[o.cid]=s.value;rset(RDEF_K,df)}o.how='learned'}
     paintReview()}});
   document.getElementById('kwBk').onclick=function(){sendHome(auth.currentUser)};
-  document.getElementById('kwS1').onclick=function(){var p=Q.filter(function(o){return o.on&&o.cid&&o.rid});if(!p.length)return alert('اختر طلباً واحداً على الأقل');sendList(p.slice(0,1),true)};
-  document.getElementById('kwSA').onclick=function(){var p=Q.filter(function(o){return o.on&&o.cid&&o.rid});if(!p.length)return alert('لا يوجد طلب محدد');if(!confirm('إرسال '+p.length+' طلب إلى مدن؟'))return;sendList(p,false)};
+  document.getElementById('kwSA').onclick=function(){var p=Q.filter(function(o){return o.on&&o.cid&&o.rid});if(!p.length)return alert('لا يوجد طلب محدد');sendList(p,false)};
 }
 function formOf(o){var fd=new FormData(),f=document.getElementById('add_orders');
   if(f)[].forEach.call(f.querySelectorAll('input[type=hidden][name]'),function(h){fd.append(h.name,h.value)});
