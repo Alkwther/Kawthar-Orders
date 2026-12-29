@@ -332,7 +332,16 @@ function formOf(o){var fd=new FormData(),f=document.getElementById('add_orders')
   fd.append('package_size','1');fd.append('merchant_notes',('رقم الطلب '+o.code+(o.pn?' — وصل '+o.pk+' من '+o.pn:'')+(o.notes?' — '+o.notes:'')).slice(0,250));
   fd.append('replacement','0');fd.append('promocode','');fd.append('urgent','0');fd.append('urgent_datetime_to_deliver','');return fd}
 function txtOf(html){return String(html||'').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ')}
-function postOne(o){return fetch(location.origin+'/merchant/create',{method:'POST',body:formOf(o),credentials:'include',redirect:'follow'}).then(function(r){return r.text().then(function(h){
+/* التأكد من مدن نفسه: هل الطلب (أو هذا الوصل) موجود فعلاً؟ — بالبحث برقم الهاتف */
+function findInModon(o){var ph=toModonPhone(o.phone);if(!ph)return Promise.resolve(null);
+  return searchPhone(ph,2).then(function(rows){return rows.filter(function(r){var t=(r.client_name||'')+' '+(r.merchant_notes||'');if(!hasCode(t,o.code))return false;
+    if(o.pn){var m=new RegExp('وصل\\s*'+o.pk+'\\s*(/|من)\\s*'+o.pn);return m.test(t)}return true})}).catch(function(){return null})}
+function debugOf(h){var raw=String(h||''),out=[];
+  (raw.match(/<script[^>]*>([\s\S]*?)<\/script>/gi)||[]).forEach(function(sc){var t=sc.replace(/<\/?script[^>]*>/gi,'').replace(/\s+/g,' ');if(/[\u0621-\u064A]/.test(t)&&/(swal|toastr|alert|notif|message|success|error|session)/i.test(t))out.push('JS: '+t.slice(0,220))});
+  (raw.match(/<[^>]+class="[^"]*(alert|toast|invalid|error|success|danger|is-invalid)[^"]*"[^>]*>[\s\S]{0,200}?</gi)||[]).forEach(function(x){var t=x.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();if(t)out.push('EL: '+t.slice(0,160))});
+  return out.slice(0,6).join(' || ').slice(0,900)}
+function postOne(o){return findInModon(o).then(function(pre){if(pre&&pre.length)return {ok:true,already:true,qr:String(pre[0].qr_id||'')};return postOne0(o)})}
+function postOne0(o){return fetch(location.origin+'/merchant/create',{method:'POST',body:formOf(o),credentials:'include',redirect:'follow'}).then(function(r){return r.text().then(function(h){
   var url=r.url||'',t=txtOf(h);
   if(/\/login/i.test(url))return {ok:false,login:true,why:'انتهى تسجيل الدخول في مدن'};
   var errs=(h.match(/class="[^"]*(invalid-feedback|alert-danger|text-danger)[^"]*"[^>]*>([^<]{2,120})/gi)||[]).map(function(x){return x.replace(/<[^>]*>|class="[^"]*"/g,'').trim()}).filter(Boolean);
@@ -341,13 +350,17 @@ function postOne(o){return fetch(location.origin+'/merchant/create',{method:'POS
   var errM=msgs.filter(function(x){return /error|خطأ|فشل|مطلوب|required|invalid/i.test(x)});if(errM.length&&!okW)errs=errs.concat(errM);
   if(errs.length&&!okW)return {ok:false,why:errs.slice(0,3).join(' | '),snip:t.slice(0,300)};
   if(okW||(r.redirected&&!/\/merchant\/create/i.test(url)))return {ok:true,url:url};
-  return {ok:null,why:'رد غير معروف من مدن — تأكد في قائمة مدن',snip:(msgs.length?'MSG: '+msgs.slice(0,3).join(' || ')+' :: ':'NOMSG :: ')+url+' :: len='+raw.length}})})}
+  var dbg=(msgs.length?'MSG: '+msgs.slice(0,3).join(' || ')+' :: ':'NOMSG :: ')+url+' :: len='+raw.length+' :: '+debugOf(raw);
+  return new Promise(function(z){setTimeout(z,1500)}).then(function(){return findInModon(o)}).then(function(rows){
+    if(rows&&rows.length)return {ok:true,qr:String(rows[0].qr_id||''),verified:true};
+    if(rows)return {ok:false,why:'لم يظهر في مدن بعد الإرسال (تأكدت بالبحث برقم الهاتف)',snip:dbg};
+    return {ok:null,why:'رد غير معروف من مدن — تأكد في قائمة مدن',snip:dbg}})})})}
 function expand(L){var out=[];L.forEach(function(o){if(o.rcp&&o.rcp.length>1){var n=o.rcp.length;o.rcp.forEach(function(a,k){if(o.parts&&o.parts[k+1])return;out.push(Object.assign({},o,{amt:+a,qty:1,pk:k+1,pn:n,base:o}))})}else out.push(o)});return out}
 function sendList(L0,test){running=true;var res=[],i=0;var L=expand(L0);if(test)L=L.slice(0,1);
   function paint(fin){var okN=res.filter(function(r){return r.r.ok}).length,fN=res.length-okN;
     view(head('📤 إرسال الطلبات إلى مدن')+'<div class="mut">'+(fin?'انتهى':'جارٍ الإرسال…')+' '+res.length+' / '+L.length+'</div><div class="bar"><i style="width:'+Math.round(res.length/L.length*100)+'%"></i></div>'+
       '<div class="grid"><div class="m"><b>'+okN+'</b><span>✅ أُرسل</span></div><div class="m"><b>'+fN+'</b><span>⚠️ لم يُرسل</span></div></div>'+
-      '<div class="lst">'+res.map(function(x){return '<div><b>'+esc(x.o.code)+(x.o.pn?' ('+x.o.pk+'/'+x.o.pn+')':'')+'</b> '+esc(x.o.name)+' — '+(x.r.ok?'✅ أُرسل':(x.r.ok===null?'❓ ':'⚠️ ')+esc(x.r.why||''))+(x.r.snip?'<div class="mut" style="direction:ltr;font-size:11px">'+esc(x.r.snip)+'</div>':'')+(x.r.ok===null&&fin?'<div style="display:flex;gap:6px;margin-top:4px"><button class="b g kwMk" data-k="'+res.indexOf(x)+'" style="margin:0;padding:8px">✔️ موجود في مدن — علّمه مُرسل</button></div>':'')+'</div>'}).join('')+'</div>'+
+      '<div class="lst">'+res.map(function(x){return '<div><b>'+esc(x.o.code)+(x.o.pn?' ('+x.o.pk+'/'+x.o.pn+')':'')+'</b> '+esc(x.o.name)+' — '+(x.r.ok?(x.r.already?'✅ موجود في مدن مسبقاً — لم يُكرر':'✅ أُرسل')+(x.r.qr?' · رقم مدن '+esc(x.r.qr):''):(x.r.ok===null?'❓ ':'⚠️ ')+esc(x.r.why||''))+(x.r.snip?'<div class="mut" style="direction:ltr;font-size:11px">'+esc(x.r.snip)+'</div>':'')+(x.r.ok===null&&fin?'<div style="display:flex;gap:6px;margin-top:4px"><button class="b g kwMk" data-k="'+res.indexOf(x)+'" style="margin:0;padding:8px">✔️ موجود في مدن — علّمه مُرسل</button></div>':'')+'</div>'}).join('')+'</div>'+
       (fin?(test&&res[0]&&res[0].r.ok?'<div class="mut" style="margin-top:8px">✅ التجربة نجحت — تأكد أن الطلب ظهر في قائمة مدن، ثم أرسل الباقي.</div>':'')+'<button class="b g" id="kwBk">رجوع للقائمة</button>':''));
     var b=document.getElementById('kwBk');if(b)b.onclick=function(){loadQueue().then(review)};
     [].forEach.call(box.querySelectorAll('.kwMk'),function(btn){btn.onclick=function(){var x=res[+btn.dataset.k],o=x.o,up={modonCityId:String(o.cid),modonRegionId:String(o.rid)};
@@ -357,7 +370,7 @@ function sendList(L0,test){running=true;var res=[],i=0;var L=expand(L0);if(test)
   paint(false);
   function next(){if(i>=L.length)return Promise.resolve();var o=L[i++];
     return postOne(o).catch(function(e){return {ok:false,why:e.message||String(e)}}).then(function(r){res.push({o:o,r:r});
-      var up={modonSentAt:Date.now(),modonQueue:false,modonSentBy:(auth.currentUser.email||'').split('@')[0],modonCityId:String(o.cid),modonRegionId:String(o.rid)};
+      var up={modonSentAt:Date.now(),modonQueue:false,modonSentBy:(auth.currentUser.email||'').split('@')[0],modonCityId:String(o.cid),modonRegionId:String(o.rid)};if(r.qr&&!o.pn)up.modonId=r.qr;
       if(o.pn){var B=o.base;B.parts=B.parts||{};if(r.ok)B.parts[o.pk]=true;up={};up['modonSentParts.'+o.pk]=true;up.modonCityId=String(o.cid);up.modonRegionId=String(o.rid);
         if(Object.keys(B.parts).length>=o.pn){up.modonSentAt=Date.now();up.modonQueue=false;up.modonSentBy=(auth.currentUser.email||'').split('@')[0]}}
       if(o.col==='orders')up.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
