@@ -5,8 +5,9 @@
    ثم يكتب الحالة في برنامج المكتبة. لا يغيّر أي شيء في مدن. */
 (function(){
 'use strict';
+if(!/\/MerchantPanel/i.test(location.pathname)){alert('افتح لوحة التاجر في موقع مدن (modon-express.net/MerchantPanel) ثم شغّل الزر');return}
 if(window.__kwModon){window.__kwModon.show();return}
-var VER='1.2';
+var VER='1.3';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 var FB='https://www.gstatic.com/firebasejs/9.23.0/';
 var BASE=(function(){var i=document.querySelector('input[data-base-url]');var v=i&&i.value;if(v)return v.replace(/\/?$/,'/');return location.origin+'/MerchantPanel/'})();
@@ -74,6 +75,17 @@ function hasCode(txt,code){var n=parseInt(code,10);if(!n)return false;var g=Stri
   return g.some(function(x){return parseInt(x.replace(/\D/g,''),10)===n})}
 /* طلب مدن يحمل رقم طلب آخر من أرقامنا (مثل 00009) → لا يُطابق بالهاتف مع طلب رقمه مختلف */
 function otherCode(txt,code){var g=String(txt||'').match(/(^|\D)0\d{4}(?=\D|$)/g)||[];return g.some(function(x){return parseInt(x.replace(/\D/g,''),10)!==parseInt(code,10)})}
+/* درجة التشابه بالعنوان + المبلغ + نوع الطلب (عندما لا يوجد رقمنا في الاسم أو الملاحظات) */
+function nrm(t){return String(t||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^\u0600-\u06FFA-Za-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()}
+function words(t){return nrm(t).split(' ').filter(function(w){return w.length>2&&!/^(ال|بكج|كامل|الاول|الثاني|الثالث|الرابع|الخامس|السادس|ابتدائي|الابتدائي|متوسط|المتوسط|اعدادي|دفتر|كراسه|كراسات)$/.test(w)})}
+function score(o,r){var sc=0,why=[];var mp=+String(r.price||'').replace(/\D/g,'')||0;
+  if(mp&&o.amt&&mp===o.amt){sc+=3;why.push('المبلغ')}
+  var addr=nrm([r.city_name,r.region_name,r.location].join(' '));
+  if(o.prov&&addr.indexOf(nrm(o.prov))>=0){sc+=1;why.push('المحافظة')}
+  if(o.dist&&nrm(o.dist).length>2&&addr.indexOf(nrm(o.dist))>=0){sc+=2;why.push('المنطقة')}
+  var a=words(o.items),b=nrm(r.type_name);var hit=a.filter(function(w){return b.indexOf(w)>=0}).length;
+  if(hit>=2||(hit>=1&&a.length<=2)){sc+=2;why.push('النوع')}
+  return {sc:sc,why:why}}
 /* تصنيف نص حالة مدن */
 function classify(t){t=String(t||'');
   if(/تسليم|سُلّم|سلم الطلب|واصل/.test(t))return 'delivered';
@@ -86,9 +98,9 @@ var LBL={delivered:'✅ تم التسليم',returned:'↩️ راجع',postpone
 /* ── قراءة الطلبات من برنامج المكتبة ── */
 function loadOrders(days){var since=Date.now()-days*864e5,L=[];
   var a=db.collection('orders').where('status','in',['processing','delivering']).get().then(function(sn){sn.docs.forEach(function(d){var x=d.data();if(!/^\d{5}$/.test(x.pressCode||''))return;if(x.fulfillment==='teacher')return;
-    var t=+x.processingAt||+x.createdAt||0;if(t&&t<since&&!x.modonId)return;L.push({col:'orders',id:d.id,x:x,code:x.pressCode,phone:x.phone||x.studentPhone,alt:x.altPhone,alt2:x.studentPhone,name:x.studentName,t:t})})});
+    var t=+x.processingAt||+x.createdAt||0;if(t&&t<since&&!x.modonId)return;L.push({col:'orders',id:d.id,x:x,code:x.pressCode,phone:x.phone||x.studentPhone,alt:x.altPhone,alt2:x.studentPhone,name:x.studentName,t:t,amt:+(x.customerPrice||x.totalPrice)||0,prov:x.province,dist:x.district,lm:x.landmark,items:(x.items||[]).map(function(i){return i.title||''}).join(' ')})})});
   var b=db.collection('pressOrders').where('processingAt','>',since).get().then(function(sn){sn.docs.forEach(function(d){var x=d.data();if(x.status==='cancelled'||x.returned)return;if(x.libStatus==='completed'||x.libStatus==='cancelled')return;
-    if(!/^\d{5}$/.test(x.pressCode||''))return;L.push({col:'pressOrders',id:d.id,x:x,code:x.pressCode,phone:x.studentPhone,alt:x.altPhone,name:x.studentName,t:+x.processingAt||0})})});
+    if(!/^\d{5}$/.test(x.pressCode||''))return;L.push({col:'pressOrders',id:d.id,x:x,code:x.pressCode,phone:x.studentPhone,alt:x.altPhone,name:x.studentName,t:+x.processingAt||0,amt:+x.totalPrice||0,prov:x.province,dist:x.district,lm:x.landmark||x.address,items:(x.items||[]).join(' ')})})});
   return Promise.all([a,b]).then(function(){return L})}
 
 /* ── مطابقة طلب واحد ── */
@@ -106,7 +118,10 @@ function resolve(o){
     if(byCode.length===1){pick=byCode[0];how='code'}
     else if(byCode.length>1){byCode.sort(function(a,b){return mdate(b.created_at)-mdate(a.created_at)});pick=byCode[0];how='code'}
     else{var recent=all.filter(function(r){var c=mdate(r.created_at);return (!o.t||!c||c>=o.t-2*864e5)&&!otherCode(r.client_name+' '+r.merchant_notes,o.code)});
-      if(recent.length===1){pick=recent[0];how='phone'}
+      if(recent.length>1){var sc=recent.map(function(r){return {r:r,s:score(o,r)}}).sort(function(a,b){return b.s.sc-a.s.sc});
+        if(sc[0].s.sc>=4&&sc[0].s.sc>sc[1].s.sc){pick=sc[0].r;how='match:'+sc[0].s.why.join('+')}}
+      if(pick){}
+      else if(recent.length===1){pick=recent[0];var s1=score(o,pick);how=s1.why.length?'phone:'+s1.why.join('+'):'phone'}
       else if(!recent.length){var oc=[];all.forEach(function(r){(String(r.client_name+' '+r.merchant_notes).match(/(^|\D)0\d{4}(?=\D|$)/g)||[]).forEach(function(x){oc.push(x.replace(/\D/g,''))})});
         return {none:true,why:oc.length?'الهاتف موجود في مدن لكن على طلب رقمه '+oc.join('، '):'الهاتف موجود في مدن على طلب قديم فقط'}}
       else return {multi:all.length}}
@@ -155,7 +170,7 @@ function run(days){running=true;stopReq=false;
       return resolve(o).then(function(r){
         if(r.none){R.none.push(tag+(r.why?' — '+esc(r.why):''));return}
         if(r.multi){R.multi.push(tag+' — '+r.multi+' طلبات للرقم');return}
-        return writeBack(o,r.m).then(function(s){if(s==='same'){R.same++;R.by[classify(r.m.status)]++;return}R.changed++;R.by[s]++;R.list.push(tag+' → '+LBL[s]+' <span class="mut">('+esc(r.m.status)+(r.how==='phone'?' · طوبق بالهاتف':'')+')</span>')})})
+        return writeBack(o,r.m).then(function(s){if(s==='same'){R.same++;R.by[classify(r.m.status)]++;return}R.changed++;R.by[s]++;R.list.push(tag+' → '+LBL[s]+' <span class="mut">('+esc(r.m.status)+(r.how&&r.how.indexOf('match:')===0?' · طوبق بـ '+r.how.slice(6).split('+').join(' و'):r.how&&r.how.indexOf('phone')===0?' · طوبق بالهاتف'+(r.how.length>6?' و'+r.how.slice(6).split('+').join(' و'):''):'')+')</span>')})})
       .catch(function(e){if(e.message==='LOGIN'){loginFail=true;alert('انتهت جلسة مدن — سجّل دخولك في مدن ثم شغّل الزر مرة ثانية');return}R.err.push(tag+' — '+esc(e.code==='permission-denied'?'لا توجد صلاحية في برنامج المكتبة':e.message))})
       .then(function(){R.done++;if(R.done%3===0||R.done===R.total)paint()}).then(next)}
     return Promise.all([next(),next(),next()])}).then(function(){running=false;paint(true)}).catch(function(e){running=false;view(head('🚚 تحديث حالات مدن')+'<div class="err">'+esc(e.code==='permission-denied'?'لا توجد صلاحية لقراءة الطلبات — ادخل بحساب موظف المكتبة':e.message)+'</div><button class="b s" id="kwB">رجوع</button>');document.getElementById('kwB').onclick=function(){home(auth.currentUser)}})}
