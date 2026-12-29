@@ -340,7 +340,33 @@ function debugOf(h){var raw=String(h||''),out=[];
   (raw.match(/<script[^>]*>([\s\S]*?)<\/script>/gi)||[]).forEach(function(sc){var t=sc.replace(/<\/?script[^>]*>/gi,'').replace(/\s+/g,' ');if(/[\u0621-\u064A]/.test(t)&&/(swal|toastr|alert|notif|message|success|error|session)/i.test(t))out.push('JS: '+t.slice(0,220))});
   (raw.match(/<[^>]+class="[^"]*(alert|toast|invalid|error|success|danger|is-invalid)[^"]*"[^>]*>[\s\S]{0,200}?</gi)||[]).forEach(function(x){var t=x.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();if(t)out.push('EL: '+t.slice(0,160))});
   return out.slice(0,6).join(' || ').slice(0,900)}
-function postOne(o){return findInModon(o).then(function(pre){if(pre&&pre.length)return {ok:true,already:true,qr:String(pre[0].qr_id||'')};return postOne0(o)})}
+function postOne(o){return findInModon(o).then(function(pre){if(pre&&pre.length)return {ok:true,already:true,qr:String(pre[0].qr_id||'')};return postViaFrame(o)})}
+/* الإرسال بنفس نموذج مدن الحقيقي (داخل إطار مخفي) — حتى تعمل كل أكواد الصفحة كما لو أن الموظف كتب الطلب بيده */
+var FR=null;
+function frameLoad(url){return new Promise(function(res,rej){if(!FR){FR=document.createElement('iframe');FR.style.cssText='position:fixed;width:1px;height:1px;left:-9999px;top:0;opacity:0';document.body.appendChild(FR)}
+  var t=setTimeout(function(){rej(new Error('انتهت مهلة تحميل صفحة مدن'))},30000);FR.onload=function(){clearTimeout(t);res(FR)};FR.src=url})}
+function waitFor(fn,ms){var t0=Date.now();return new Promise(function(res,rej){(function p(){var v;try{v=fn()}catch(e){}if(v)return res(v);if(Date.now()-t0>ms)return rej(new Error('timeout'));setTimeout(p,150)})()})}
+function setVal(w,el,v){if(!el)return;var $=w.jQuery||w.$;if(el.tagName==='SELECT'){el.value=v}else{var pr=Object.getPrototypeOf(el),d=Object.getOwnPropertyDescriptor(pr,'value');if(d&&d.set)d.set.call(el,v);else el.value=v}
+  ['input','change','keyup','blur'].forEach(function(ev){try{el.dispatchEvent(new w.Event(ev,{bubbles:true}))}catch(e){}});if($)try{$(el).val(v).trigger('change')}catch(e){}}
+function postViaFrame(o){var url=location.origin+'/merchant/create',addr=[o.dist,o.lm||'',(o.addr&&o.addr!==o.lm?o.addr:'')].filter(Boolean).join(' - ').replace(/\s+/g,' ').slice(0,250);
+  return frameLoad(url).then(function(fr){var w=fr.contentWindow,d=w.document;return waitFor(function(){return d.getElementById('add_orders')&&d.getElementById('city')},15000).then(function(){
+    var q=function(id){return d.getElementById(id)};
+    setVal(w,q('client_name'),(String(o.name||'').trim()+' '+o.code+(o.pn?' - وصل '+o.pk+'/'+o.pn:'')).trim());
+    setVal(w,q('client_mobile'),to07(o.phone));if(o.alt)setVal(w,q('client_mobile2'),to07(o.alt));
+    setVal(w,q('city'),String(o.cid));
+    return waitFor(function(){var r=q('region');return r&&[].some.call(r.options,function(x){return x.value===String(o.rid)})},12000).catch(function(){throw new Error('لم تظهر المنطقة المختارة في صفحة مدن')}).then(function(){
+      setVal(w,q('region'),String(o.rid));setVal(w,q('location'),addr);setVal(w,q('type_name'),'كتب وقرطاسية');setVal(w,q('items_number'),String(Math.max(1,o.qty||1)));
+      setVal(w,q('price'),String(o.amt||0));setVal(w,q('package_size'),'1');setVal(w,q('merchant_notes'),('رقم الطلب '+o.code+(o.pn?' — وصل '+o.pk+' من '+o.pn:'')+(o.notes?' — '+o.notes:'')).slice(0,250));
+      if(q('replacement'))setVal(w,q('replacement'),'0');if(q('urgent'))setVal(w,q('urgent'),'0');
+      var f=q('add_orders'),btn=f.querySelector('button[type=submit],input[type=submit]')||[].filter.call(f.querySelectorAll('button'),function(b){return /اضافة|إضافة|حفظ|ارسال|إرسال|تأكيد/.test(b.textContent)})[0];
+      var nav=new Promise(function(res){var t=setTimeout(function(){res('noNav')},20000);fr.onload=function(){clearTimeout(t);res('nav')}});
+      var invalid=[].filter.call(f.querySelectorAll('input,select,textarea'),function(el){return el.willValidate&&!el.checkValidity()}).map(function(el){return el.name||el.id});
+      if(invalid.length)throw new Error('خانات غير مقبولة في مدن: '+invalid.join('، '));
+      if(btn)btn.click();else if(f.requestSubmit)f.requestSubmit();else f.submit();
+      return nav.then(function(how){var msg='';try{var dd=fr.contentWindow.document;msg=debugOf(dd.documentElement.outerHTML);var ers=[].map.call(dd.querySelectorAll('.invalid-feedback,.alert-danger,.text-danger,.swal2-html-container,.swal2-title,.toast-message'),function(x){return x.textContent.trim()}).filter(Boolean);if(ers.length)msg='ON PAGE: '+ers.slice(0,4).join(' | ')+' :: '+msg}catch(e){}
+        return new Promise(function(z){setTimeout(z,1800)}).then(function(){return findInModon(o)}).then(function(rows){
+          if(rows&&rows.length)return {ok:true,qr:String(rows[0].qr_id||''),verified:true};
+          return {ok:rows?false:null,why:rows?'لم يظهر في مدن بعد الإرسال':'رد غير معروف — تأكد في قائمة مدن',snip:'FRAME '+how+(btn?' btn':' nobtn')+' :: '+msg}})})})})}).catch(function(e){return {ok:false,why:e.message||String(e)}})}
 function postOne0(o){return fetch(location.origin+'/merchant/create',{method:'POST',body:formOf(o),credentials:'include',redirect:'follow'}).then(function(r){return r.text().then(function(h){
   var url=r.url||'',t=txtOf(h);
   if(/\/login/i.test(url))return {ok:false,login:true,why:'انتهى تسجيل الدخول في مدن'};
