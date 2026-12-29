@@ -29,7 +29,40 @@ d.querySelector('#m5X').onclick=function(){d.style.display='none'};
 d.querySelector('#m5C').onclick=function(){upd();T.select();try{navigator.clipboard.writeText(T.value).then(function(){alert('تم النسخ ✅ — الصقه وأرسله')},function(){document.execCommand('copy');alert('تم النسخ ✅')})}catch(e){document.execCommand('copy');alert('تم النسخ ✅')}};
 upd();
 }
-if(!/\/MerchantPanel/i.test(location.pathname)){kwProbe5();return}
+function kwProbe6(){
+if(window.__mdP6){window.__mdP6.show();return}
+var SKEY='kwP6log',SK=/token|csrf|auth|pass|secret|session|cookie|jwt|key|bearer/i;
+function maskV(k,v){v=String(v==null?'':v);if(SK.test(k))return '***';if(/^\d{1,4}$/.test(v))return v;if(/^\d+$/.test(v))return 'NUM'+v.length;if(!v)return '';return 'TXT'+v.length}
+function ser(b){try{if(!b)return '';if(typeof FormData!=='undefined'&&b instanceof FormData){var a=[];b.forEach(function(v,k){a.push(k+'='+(v instanceof File?'FILE':maskV(k,v)))});return 'FD{'+a.join('&')+'}'}
+ if(typeof URLSearchParams!=='undefined'&&b instanceof URLSearchParams)b=b.toString();
+ if(typeof b==='string'){var t=b.trim();if(t[0]==='{'||t[0]==='['){var o=JSON.parse(t);(function w(x){if(x&&typeof x==='object')for(var k in x){if(x[k]&&typeof x[k]==='object')w(x[k]);else x[k]=maskV(k,x[k])}})(o);return 'JSON'+JSON.stringify(o)}
+  return 'URL{'+t.split('&').map(function(p){var i=p.indexOf('='),k=decodeURIComponent((i<0?p:p.slice(0,i)).replace(/\+/g,' '));var v=i<0?'':decodeURIComponent(p.slice(i+1).replace(/\+/g,' '));return k+'='+maskV(k,v)}).join('&')+'}'}
+ return typeof b}catch(e){return 'ERR'}}
+function rsp(t){t=String(t||'');try{var o=JSON.parse(t);(function w(x,d){if(x&&typeof x==='object'){if(Array.isArray(x)&&x.length>3)x.length=3;for(var k in x){if(x[k]&&typeof x[k]==='object')w(x[k],d+1);else if(typeof x[k]==='string'&&/\d{7,}/.test(x[k]))x[k]='NUM'}}})(o,0);t=JSON.stringify(o)}catch(e){t=t.replace(/\s+/g,' ')}return t.length>260?t.slice(0,260)+'…['+t.length+']':t}
+function store(){try{sessionStorage.setItem(SKEY,JSON.stringify(L.slice(-25)))}catch(e){}}
+var L=[];try{L=JSON.parse(sessionStorage.getItem(SKEY)||'[]')}catch(e){}
+function add(m,u,b,st,r){u=String(u||'');if(/\.(js|css|png|jpe?g|svg|woff2?|ico|gif|webp|ttf)(\?|$)/i.test(u))return;L.push({t:new Date().toTimeString().slice(0,8),m:m,u:u.replace(/(token|auth|key)=([^&]+)/gi,'$1=***'),b:ser(b),s:st,r:rsp(r)});store();upd()}
+var of=window.fetch;window.fetch=function(i,o){o=o||{};var u=typeof i==='string'?i:(i&&i.url),m=o.method||(i&&i.method)||'GET';return of.apply(this,arguments).then(function(res){try{res.clone().text().then(function(t){add(m,u,o.body,res.status,t)})}catch(e){}return res})};
+var X=XMLHttpRequest.prototype,oo=X.open,os=X.send;
+X.open=function(m,u){this.__m=m;this.__u=u;return oo.apply(this,arguments)};
+X.send=function(b){var x=this;x.addEventListener('loadend',function(){var t='';try{t=x.responseType===''||x.responseType==='text'?x.responseText:JSON.stringify(x.response)}catch(e){}add(x.__m,x.__u,b,x.status,t)});return os.apply(this,arguments)};
+document.addEventListener('submit',function(e){try{var f=e.target;add('FORM-'+(f.method||'get').toUpperCase(),f.action||location.href,new FormData(f),'nav','(page will navigate)')}catch(er){}},true);
+function forms(){var out=[];document.querySelectorAll('form').forEach(function(f,i){out.push('FORM#'+i+' '+(f.method||'get')+' '+(f.getAttribute('action')||'')+' id='+(f.id||''))});
+ document.querySelectorAll('input,select,textarea').forEach(function(el){if(el.type==='hidden'&&!el.name)return;if(el.closest&&(el.closest('#kwm')||/^m[56]/.test(el.id||'')))return;var n=el.name||el.id;if(!n)return;var line=' - '+el.tagName.toLowerCase()+(el.type?':'+el.type:'')+' name='+(el.name||'')+' id='+(el.id||'')+(el.required?' REQ':'');
+  if(el.tagName==='SELECT'){var op=[].slice.call(el.options).map(function(o){return o.value+':'+o.text.trim()});line+=' ['+op.length+'] '+(op.length<=30?op.join(' | '):op.slice(0,6).join(' | ')+' …')}
+  else if(el.placeholder)line+=' ph="'+el.placeholder+'"';
+  var lb=el.id&&document.querySelector('label[for="'+el.id+'"]');if(!lb){var p=el.closest('.form-group,.mb-3,div');lb=p&&p.querySelector('label')}if(lb)line+=' label="'+lb.textContent.trim().slice(0,30)+'"';out.push(line)});return out.join('\n')}
+var d=document.createElement('div');d.style.cssText='position:fixed;z-index:2147483647;left:8px;right:8px;bottom:8px;max-height:50vh;background:#0b1a33;color:#fff;border-radius:14px;padding:10px;font:13px/1.5 sans-serif;direction:rtl;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 30px rgba(0,0,0,.5)';
+d.innerHTML='<b style="color:#e7c87a">🔬 فحص إضافة طلب (مدن 6)</b><span id="m6S">املأ الطلب كالعادة واضغط إضافة/حفظ. بعدها اضغط «نسخ النتيجة» (إذا تغيّرت الصفحة شغّل الإشارة مرة ثانية ثم انسخ).</span><textarea id="m6T" style="direction:ltr;height:22vh;font:11px monospace;border-radius:10px;padding:6px" readonly></textarea><div style="display:flex;gap:6px"><button id="m6C" style="flex:1;padding:10px;border:0;border-radius:10px;background:#e7c87a;font-weight:bold">نسخ النتيجة</button><button id="m6R" style="padding:10px;border:0;border-radius:10px;background:#24344f;color:#fff">مسح</button><button id="m6X" style="padding:10px;border:0;border-radius:10px;background:#24344f;color:#fff">إخفاء</button></div>';
+document.body.appendChild(d);var T=d.querySelector('#m6T');
+function upd(){T.value='MODON-PROBE v6\nURL '+location.href.replace(/(token|auth|key)=([^&]+)/gi,'$1=***')+'\n--- FIELDS ---\n'+forms()+'\n--- NET ('+L.length+') ---\n'+L.map(function(x){return x.t+' '+x.m+' '+x.s+' '+x.u+'\n   BODY '+x.b+'\n   RESP '+x.r}).join('\n')}
+window.__mdP6={show:function(){d.style.display='flex';upd()}};
+d.querySelector('#m6X').onclick=function(){d.style.display='none'};
+d.querySelector('#m6R').onclick=function(){L=[];store();upd()};
+d.querySelector('#m6C').onclick=function(){upd();T.select();try{navigator.clipboard.writeText(T.value).then(function(){alert('تم النسخ ✅ — الصقه وأرسله')},function(){document.execCommand('copy');alert('تم النسخ ✅')})}catch(e){document.execCommand('copy');alert('تم النسخ ✅')}};
+upd();
+}
+if(!/\/MerchantPanel/i.test(location.pathname)||/add|create|new|store/i.test(location.pathname)){kwProbe6();return}
 if(window.__kwModon){window.__kwModon.show();return}
 var VER='1.3';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
