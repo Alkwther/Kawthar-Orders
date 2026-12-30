@@ -65,7 +65,7 @@ upd();
 var SENDMODE=/\/merchant\/create/i.test(location.pathname);
 if(!SENDMODE&&(!/\/MerchantPanel/i.test(location.pathname)||/add|create|new|store/i.test(location.pathname))){kwProbe6();return}
 if(window.__kwModon){window.__kwModon.show();return}
-var VER='3.2';
+var VER='3.3';
 var CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 var FB='https://www.gstatic.com/firebasejs/9.23.0/';
 var BASE=(function(){var i=document.querySelector('input[data-base-url]');var v=i&&i.value;if(v)return v.replace(/\/?$/,'/');return location.origin+'/MerchantPanel/'})();
@@ -155,16 +155,21 @@ var LBL={delivered:'✅ تم التسليم',returned:'↩️ راجع',postpone
 
 /* ── قراءة الطلبات من برنامج المكتبة ── */
 function loadOrders(days){var since=Date.now()-days*864e5,L=[];
-  var a=db.collection('orders').where('status','in',['processing','delivering']).get().then(function(sn){sn.docs.forEach(function(d){var x=d.data();if(!/^\d{5}$/.test(x.pressCode||''))return;if(x.fulfillment==='teacher')return;
+  var a=db.collection('orders').where('status','in',['processing','delivering']).get().then(function(sn){sn.docs.forEach(function(d){var x=d.data();if(!/^\d{5}$/.test(x.pressCode||''))return;if(x.fulfillment==='teacher')return;if(x.statusManual||(x.deliveryCo&&x.deliveryCo!=='modon')||x.modonGone)return;
     var t=+x.processingAt||+x.createdAt||0;if(t&&t<since&&!x.modonId)return;L.push({col:'orders',id:d.id,x:x,code:x.pressCode,phone:x.phone||x.studentPhone,alt:x.altPhone,alt2:x.studentPhone,name:x.studentName,t:t,amt:+(x.customerPrice||x.totalPrice)||0,prov:x.province,dist:x.district,lm:x.landmark,items:(x.items||[]).map(function(i){return i.title||''}).join(' ')})})});
-  var b=db.collection('pressOrders').where('processingAt','>',since).get().then(function(sn){sn.docs.forEach(function(d){var x=d.data();if(x.status==='cancelled'||x.returned)return;if(x.libStatus==='completed'||x.libStatus==='cancelled')return;
+  var b=db.collection('pressOrders').where('processingAt','>',since).get().then(function(sn){sn.docs.forEach(function(d){var x=d.data();if(x.status==='cancelled'||x.returned)return;if(x.libStatus==='completed'||x.libStatus==='cancelled')return;if(x.statusManual||(x.deliveryCo&&x.deliveryCo!=='modon')||x.modonGone)return;
     if(!/^\d{5}$/.test(x.pressCode||''))return;L.push({col:'pressOrders',id:d.id,x:x,code:x.pressCode,phone:x.studentPhone,alt:x.altPhone,name:x.studentName,t:+x.processingAt||0,amt:+x.totalPrice||0,prov:x.province,dist:x.district,lm:x.landmark||x.address,items:(x.items||[]).join(' ')})})});
   return Promise.all([a,b]).then(function(){return L})}
 
 /* ── مطابقة طلب واحد ── */
 function resolve(o){
   var NR=(o.x.receipts||[]).length;
-  if(o.x.modonId&&NR<2&&String(o.x.modonId).indexOf(',')<0)return story(o.x.modonId).then(function(s){return s?{m:s,how:'id'}:{none:true}});
+  if(o.x.modonId&&NR<2&&String(o.x.modonId).indexOf(',')<0){var mid=String(o.x.modonId),ph=toModonPhone(o.phone);
+    return Promise.all([story(mid),ph?searchPhone(ph,2).catch(function(){return null}):Promise.resolve(null)]).then(function(a){var s=a[0],rows=a[1];
+      if(s&&GONE.test(String(s.status||'')))return {gone:true};
+      /* البحث بالهاتف نجح ورجع طلبات، لكن رقم مدن المحفوظ غير موجود بينها ← الطلب مُسح من مدن */
+      if(rows&&rows.length&&!rows.some(function(r){return String(r.qr_id)===mid}))return {gone:true};
+      return s?{m:s,how:'id'}:{none:true}})}
   var PT=o.x.modonSentParts||{},pids=[];for(var pk=1;pk<=NR;pk++)if(typeof PT[pk]==='string'||typeof PT[pk]==='number')pids.push(String(PT[pk]));
   if(NR>1&&pids.length===NR)return Promise.all(pids.map(story)).then(function(ss){ss=ss.filter(Boolean);if(!ss.length)return {none:true};
     var st=ss.map(function(x){return classify(x.status)}),dl=st.filter(function(x){return x==='delivered'}).length,rt=st.filter(function(x){return x==='returned'}).length;
@@ -217,7 +222,7 @@ function writeBack(o,m){var state=m.forceState||classify(m.status),x=o.x,now=Dat
 
 /* ── التشغيل ── */
 function run(days){running=true;stopReq=false;
-  var R={total:0,done:0,changed:0,same:0,none:[],multi:[],err:[],by:{delivered:0,returned:0,postponed:0,problem:0,transit:0},list:[]};
+  var R={total:0,done:0,changed:0,same:0,none:[],gone:[],multi:[],err:[],by:{delivered:0,returned:0,postponed:0,problem:0,transit:0},list:[]};
   function paint(fin){var pc=R.total?Math.round(R.done/R.total*100):0;
     view(head((fin?'🚚 انتهى التحديث':'🚚 جارٍ التحديث…')+' <small style="font-size:11px;color:#8ea0c2">v'+VER+'</small>')+
       '<div class="mut">'+(fin?'تمت مراجعة ':'')+R.done+' / '+R.total+' طلب</div><div class="bar"><i style="width:'+pc+'%"></i></div>'+
@@ -226,6 +231,7 @@ function run(days){running=true;stopReq=false;
       '<div class="m"><b>'+R.by.postponed+'</b><span>⏸️ مؤجل</span></div><div class="m"><b>'+R.by.problem+'</b><span>⚠️ مشكلة</span></div></div>'+
       (R.list.length?'<div class="lst"><b>ما تغيّر</b>'+R.list.slice(-60).reverse().map(function(s){return '<div>'+s+'</div>'}).join('')+'</div>':'')+
       (R.multi.length?'<div class="lst"><b>يحتاج مطابقة ('+R.multi.length+')</b> <span class="mut">— للرقم أكثر من طلب في مدن ولا يوجد رقمنا في الاسم أو الملاحظات</span>'+R.multi.map(function(s){return '<div>'+s+'</div>'}).join('')+'</div>':'')+
+      (R.gone.length?'<div class="lst err"><b>⚠️ مُسح من مدن — حدّثه يدوياً ('+R.gone.length+')</b> <span class="mut">— لن يُحدَّث من مدن بعد الآن. غيّر حالته من «🚚 تحديث الحالة يدوياً» في الإدارة</span>'+R.gone.map(function(s){return '<div>'+s+'</div>'}).join('')+'</div>':'')+
       (R.none.length?'<div class="lst"><b>لم يُعثر عليه في مدن ('+R.none.length+')</b>'+R.none.map(function(s){return '<div>'+s+'</div>'}).join('')+'</div>':'')+
       (R.err.length?'<div class="lst err"><b>أخطاء ('+R.err.length+')</b>'+R.err.slice(0,20).map(function(s){return '<div>'+s+'</div>'}).join('')+'</div>':'')+
       (fin?'<button class="b g" id="kwAgain">رجوع</button>':'<button class="b r" id="kwStop">إيقاف</button>'));
@@ -236,6 +242,8 @@ function run(days){running=true;stopReq=false;
     function next(){if(stopReq||loginFail||i>=L.length)return Promise.resolve();var o=L[i++];
       var tag='<b>'+esc(o.code)+'</b> '+esc(o.name||'');
       return resolve(o).then(function(r){
+        if(r.gone){var FVd=firebase.firestore.FieldValue.delete(),gp={modonGone:true,modonGoneAt:Date.now(),modonStatus:'مُسح من مدن — حدّثه يدوياً',modonState:FVd,modonId:FVd};if(o.col==='orders')gp.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
+          return db.collection(o.col).doc(o.id).update(gp).then(function(){R.gone.push(tag)})}
         if(r.none){R.none.push(tag+(r.why?' — '+esc(r.why):''));return}
         if(r.multi){R.multi.push(tag+' — '+r.multi+' طلبات للرقم');return}
         return writeBack(o,r.m).then(function(s){if(s==='same'){R.same++;R.by[classify(r.m.status)]++;return}R.changed++;R.by[s]++;R.list.push(tag+' → '+LBL[s]+' <span class="mut">('+esc(r.m.status)+(r.how&&r.how.indexOf('match:')===0?' · طوبق بـ '+r.how.slice(6).split('+').join(' و'):r.how&&r.how.indexOf('phone')===0?' · طوبق بالهاتف'+(r.how.length>6?' و'+r.how.slice(6).split('+').join(' و'):''):'')+')</span>')})})
@@ -464,7 +472,7 @@ function sendList(L0,test){running=true;var res=[],i=0,t0=Date.now();var L=expan
       if(o.pn){var B=o.base;B.parts=B.parts||{};if(r.ok)B.parts[o.pk]=true;up={};up['modonSentParts.'+o.pk]=r.qr?String(r.qr):true;up.modonCityId=String(o.cid);up.modonRegionId=String(o.rid);
         if(Object.keys(B.parts).length>=o.pn){up.modonSentAt=Date.now();up.modonQueue=false;up.modonSentBy=(auth.currentUser.email||'').split('@')[0]}}
       if(o.col==='orders')up.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
-      var FVd=firebase.firestore.FieldValue.delete();if(r.ok){up.modonFail=FVd;up.modonFailWhy=FVd;up.modonFailAt=FVd}
+      var FVd=firebase.firestore.FieldValue.delete();if(r.ok){up.modonFail=FVd;up.modonFailWhy=FVd;up.modonFailAt=FVd;up.modonGone=FVd;up.statusManual=FVd;up.deliveryCo='modon'}
       var fu={modonFail:true,modonFailWhy:(o.pn?'وصل '+o.pk+'/'+o.pn+': ':'')+String(r.why||'لم يُرفع').slice(0,300),modonFailAt:Date.now(),modonFailBy:(auth.currentUser.email||'').split('@')[0]};if(o.col==='orders')fu.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
       var w=r.ok?db.collection(o.col).doc(o.id).update(up).catch(function(e){r.why='أُرسل لمدن لكن تعذّر حفظ العلامة: '+(e.message||'')}):r.ok===false?db.collection(o.col).doc(o.id).update(fu).catch(function(){}):Promise.resolve();
       return w.then(function(){paint(false);if(r.login)stop=true;return new Promise(function(z){setTimeout(z,250)})})})}
