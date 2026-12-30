@@ -308,7 +308,7 @@ const LOGO='data:image/webp;base64,UklGRtCCAABXRUJQVlA4WAoAAAAQAAAAPwEAPwEAQUxQS
 const logoImg=c=>`<img class="brand ${c||''}" src="${LOGO}" alt="طلبات الكوثر">`;
 const CFG={apiKey:"AIzaSyBJ-YT2-WmgvHm8MQ-tUgFoUFkhTyY9Ur8",authDomain:"mnsat-alkwther.firebaseapp.com",projectId:"mnsat-alkwther",storageBucket:"mnsat-alkwther.firebasestorage.app",messagingSenderId:"276288995799",appId:"1:276288995799:web:262f8a466f6c6409814b92"};
 const DOMAIN='kawthar-promoters.app';
-const APP_VER='1.9';
+const APP_VER='2.0';
 const PROVINCES=['بغداد','البصرة','نينوى','أربيل','النجف','كربلاء','بابل','الأنبار','ذي قار','ديالى','كركوك','واسط','ميسان','المثنى','القادسية','صلاح الدين','دهوك','السليمانية'];
 const STAGES={primary:'الابتدائية',middle:'المتوسطة',secondary:'الإعدادية'};
 const STAGE_PKG_DEF={primary:20000,middle:24000,secondary:28000};
@@ -600,7 +600,7 @@ function tlHtml(s){const P=[['pending','الإدخال','hourglass'],['processin
 function orderSheet(id){const o=S.orders[id];if(!o)return;const s=effSt(o),th=o.deliveringThresholdAt||threshold(o.createdAt);
   sheet(`${sheetHead(esc(o.studentName||'الطلب'))}
     <div class="card" style="box-shadow:none;border:1px solid var(--line);padding:14px 12px">${tlHtml(s)}</div>
-    ${o.hasProblem&&s!=='cancelled'?`<div class="prob" style="margin-top:10px">${ic('alert','sm')}<span>مشكلة من المكتبة: ${esc(o.problemText||'')}</span></div>`:''}
+    ${o.hasProblem&&s!=='cancelled'?`<div class="prob" style="margin-top:10px">${ic('alert','sm')}<span>مشكلة من المكتبة: ${esc(o.problemText||'')}</span></div><a href="${waProb(o)}" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:8px;background:#16a34a;color:#fff;border-radius:12px;padding:11px;font-weight:700;text-decoration:none">💬 حل المشكلة عبر واتساب</a>`:''}
     <div class="card" style="box-shadow:none;border:1px solid var(--line);margin-top:10px">
       ${o.pressCode?`<div class="kv"><span>رقم الطلب</span><b class="code num">${esc(o.pressCode)}</b></div>`:''}
       <div class="kv"><span>تاريخ الطلب</span><b>${whenTxt(o.createdAt)}</b></div>
@@ -737,6 +737,9 @@ var KWMD=(function(){
   var u0=D.update;D.update=function(data){if(this.parent&&this.parent.path==='orders'&&arguments.length===1&&need(data)){var self=this;return W().then(function(){return u0.call(self,KWMD.enrich(data,true))})}return u0.apply(this,arguments)};
 }catch(e){console.warn('modon hook',e)}})();
 document.addEventListener('focusin',function(e){var el=e.target;if(el&&el.tagName==='INPUT'&&/^(fDist)$/.test(el.id||''))KWMD.bind(el,true)},true);
+
+/* حل مشكلة الطلب عبر واتساب المطبعة */
+function waProb(o){var t='طلب رقم '+(o.pressCode||o.waCode||o.id||'')+' — '+(o.studentName||'')+'\nبخصوص المشكلة: '+(o.problemText||'')+'\nالحل: ';return 'https://wa.me/9647708170195?text='+encodeURIComponent(t)}
 </script>
 </body>
 </html>
